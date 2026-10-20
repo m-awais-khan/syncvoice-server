@@ -79,11 +79,15 @@
     },
     {
       "path": "docs/PUBLIC_SERVER.md",
-      "sha256": "169fe7dd686154f47086bdd0dd08bf578c2ea194425960589a10aca8216e5c63"
+      "sha256": "316dd9acf218a073a7d341766b8a12f77f818cf86072cfbe1d4a153abd00daa3"
+    },
+    {
+      "path": "docs/RENDER_DEPLOYMENT.md",
+      "sha256": "484b8b209a128ae3f05c4b8673302da29c5904c7cfc6cdc1213f7ce8a4468942"
     },
     {
       "path": "README.md",
-      "sha256": "041415d1190afcf1cf863e1cbfca7a733144ba50cde7769b79e95c30c70036bd"
+      "sha256": "bfd9a66b1e3662194ab41ea6643e9dc24528450991d32bd0d3e84c77345d1f02"
     },
     {
       "path": ".gitignore",

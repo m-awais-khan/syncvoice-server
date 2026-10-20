@@ -5,7 +5,30 @@ Each participant opens their own local video. This service carries room state,
 signaling and playback/chat fallback; it does not receive or transcode movies.
 Rooms are ephemeral and removed when the final peer leaves. No database is used.
 
-## Northflank free Sandbox setup
+## Render Free setup — current hosting target
+
+The user switched to an existing Render account because Northflank requires a
+payment card. Create a **Free Web Service**, native **Rust**, branch `main`, Root
+Directory `backend`, Build Command `cargo build --release --locked`, Start Command
+`./target/release/backend`, and health check `/api/runtime`. Try Singapore on the
+Free plan, with Frankfurt as the fallback. No database or disk is needed.
+
+Environment variables:
+
+```env
+SYNCVOICE_BROKER_MODE=server
+SYNCVOICE_BROKER_PORT=10000
+SYNCVOICE_ICE_POLICY=all
+RUST_LOG=info,tower_http=warn
+RUSTUP_TOOLCHAIN=1.99.1
+```
+
+Full steps and limits: [Render deployment](docs/RENDER_DEPLOYMENT.md).
+Render Free can sleep after15 idle minutes and take about a minute to wake.
+Do not enable paid resources. Deployment, relay and real-device cross-network
+acceptance remain pending.
+
+## Northflank free Sandbox setup — earlier attempt
 
 Create one combined build/deployment service on **Northflank Cloud**, in the
 **Europe West / London** free region selected for the initial Pakistan test.

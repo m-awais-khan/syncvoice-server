@@ -10,6 +10,11 @@ WebSockets carry room membership, signaling and targeted action/chat fallback. E
 
 ## Hosting choice
 
+Current decision: the user reported that Northflank requires a payment card and
+has no card available. The user already has a Render account and switched to
+Render Free. Follow `docs/RENDER_DEPLOYMENT.md` for the current native Rust setup.
+The Northflank settings below record the earlier attempt, not the current target.
+
 Free only; no paid resource, subscription, credential creation or account upgrade is authorized. The user raised Render's startup delay. Northflank's advertised free Sandbox tier is the recommended next account check because its pricing page lists two always-on services. Region, account eligibility, build availability and free quotas must be confirmed in the actual account before deployment. Do not select a similarly named paid compute sandbox or a paid compute plan. No database addon is needed.
 
 - [Northflank free tier](https://northflank.com/pricing): advertised always-on services; no measured latency or uptime claim for SyncVoice yet.
@@ -65,4 +70,4 @@ Server mode disables the Drive HTTP endpoint and ignores Drive source changes. U
 
 The user confirmed account creation and free Sandbox availability. Only US Central and Europe West are offered on the free tier; Europe West/London was recommended for this Pakistan-based test, with actual latency still unmeasured. Project region/service creation is not yet verified. The available browser connection does not expose the user's signed-in external browser. No service, paid plan or API key was created by the agent. The user created the private repository https://github.com/m-awais-khan/syncvoice-server. Backend-only source was uploaded on main in commit f9a0a5255e50c8d6c32b605736f872a467f22a2f, preserving its starter commit; all24 remote file blob hashes matched the prepared source package. No media, local tools, native binaries or real secrets were uploaded. Subsequent documentation updates record the hosting handoff. The backend-only archive remains under test-artifacts/public-server/.
 
-Exact next action: connect only the private syncvoice-server repository to Northflank, select main and build context /backend, choose Paketo Jammy Base with the Rust buildpack, then configure one free service on HTTP port10000 with the documented runtime variables and /api/runtime health check. Public HTTPS/WSS deployment, free TURN, rebuilt clients and the different-network local-media gate remain pending. Drive and Phase5 remain deferred.
+Exact next action: use the existing Render account to create a Free Rust Web Service from the private syncvoice-server repository, main branch, root directory backend, locked release build, direct backend binary start and /api/runtime health check. See docs/RENDER_DEPLOYMENT.md. Public HTTPS/WSS deployment, free TURN, rebuilt clients and the different-network local-media gate remain pending. Drive and Phase5 remain deferred.
