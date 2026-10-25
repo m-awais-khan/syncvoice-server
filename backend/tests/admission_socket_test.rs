@@ -59,6 +59,20 @@ async fn private_socket_sees_only_pending_until_admin_approval_and_no_secrets_le
     let welcome = receive(&mut owner, "ROOM_WELCOME").await;
     let secret = welcome["resume_token"].as_str().unwrap();
     let invite = welcome["invite"].as_str().unwrap();
+    let mut duplicate = connect(
+        &broker,
+        "private",
+        "duplicate",
+        json!({"type":"ROOM_ENTER","intent":"create"}),
+    )
+    .await;
+    assert!(
+        receive(&mut duplicate, "ADMISSION_REJECTED").await["message"]
+            .as_str()
+            .unwrap()
+            .contains("already running")
+    );
+    assert!(closed(&mut duplicate).await.contains("already running"));
     let mut guest = connect(
         &broker,
         "private",
@@ -90,6 +104,10 @@ async fn private_socket_sees_only_pending_until_admin_approval_and_no_secrets_le
         .unwrap()
         .contains("admin"));
     send(&mut owner,json!({"type":"ROOM_ADMIN","command":{"action":"kick","peer_id":"guest","session_id":granted["session_id"]}})).await;
+    assert!(receive(&mut guest, "ADMISSION_REJECTED").await["message"]
+        .as_str()
+        .unwrap()
+        .contains("membership ended"));
     assert!(closed(&mut guest).await.contains("membership ended"));
     let mut replay=connect(&broker,"private","replay",json!({"type":"ROOM_ENTER","intent":"join","resume_token":granted["resume_token"],"room_session_id":granted["room_session_id"]})).await;
     assert!(closed(&mut replay).await.contains("removed"));

@@ -84,6 +84,9 @@ pub enum ServerMessage {
         request_id: String,
         timeout_seconds: u64,
     },
+    AdmissionRejected {
+        message: String,
+    },
     RoomPolicy {
         policy: crate::admission::Policy,
     },

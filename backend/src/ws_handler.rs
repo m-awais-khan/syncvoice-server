@@ -216,6 +216,7 @@ async fn handle_socket(
         tokio::select! {
             _ = shutdown.cancelled() => break,
             _ = lease.disconnect.notified() => {
+                let _=send_json(&mut sink,&ServerMessage::AdmissionRejected{message:"Room membership ended. Rejoin with a new admission request".into()}).await;
                 let _=send(&mut sink,Message::Close(Some(CloseFrame {code:1008,reason:"Room membership ended. Rejoin with a new admission request".into()}))).await;
                 // Keep the upgraded transport alive for the peer/proxy's close
                 // acknowledgement; dropping it immediately can lose the reason.
@@ -267,6 +268,15 @@ async fn handle_socket(
 }
 
 async fn reject(socket: &mut WebSocket, reason: &str) {
+    if reason != "This membership is already connected" {
+        // Proxies may discard close codes/reasons. Application rejection must
+        // arrive as ordinary data before closing the upgraded transport.
+        if let Ok(json) = serde_json::to_string(&ServerMessage::AdmissionRejected {
+            message: reason.into(),
+        }) {
+            let _ = timeout(SEND_TIMEOUT, socket.send(Message::Text(json.into()))).await;
+        }
+    }
     let _ = timeout(
         SEND_TIMEOUT,
         socket.send(Message::Close(Some(CloseFrame {
