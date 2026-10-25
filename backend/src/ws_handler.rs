@@ -217,6 +217,9 @@ async fn handle_socket(
             _ = shutdown.cancelled() => break,
             _ = lease.disconnect.notified() => {
                 let _=send(&mut sink,Message::Close(Some(CloseFrame {code:1008,reason:"Room membership ended. Rejoin with a new admission request".into()}))).await;
+                // Keep the upgraded transport alive for the peer/proxy's close
+                // acknowledgement; dropping it immediately can lose the reason.
+                let _=timeout(SEND_TIMEOUT,async{while let Some(Ok(message))=stream.next().await{if matches!(message,Message::Close(_)){break;}}}).await;
                 break;
             },
             _ = heartbeat.tick() => {
@@ -267,12 +270,24 @@ async fn reject(socket: &mut WebSocket, reason: &str) {
     let _ = timeout(
         SEND_TIMEOUT,
         socket.send(Message::Close(Some(CloseFrame {
-                // An old transport may still hold the same authorized membership
-                // until its heartbeat expires. Keep client retry/recovery alive.
-                code: if reason=="This membership is already connected" {1013} else {1008},
+            // An old transport may still hold the same authorized membership
+            // until its heartbeat expires. Keep client retry/recovery alive.
+            code: if reason == "This membership is already connected" {
+                1013
+            } else {
+                1008
+            },
             reason: reason.to_string().into(),
         }))),
     )
+    .await;
+    let _ = timeout(SEND_TIMEOUT, async {
+        while let Some(Ok(message)) = socket.recv().await {
+            if matches!(message, Message::Close(_)) {
+                break;
+            }
+        }
+    })
     .await;
 }
 struct PendingLease {
