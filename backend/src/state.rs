@@ -8,6 +8,7 @@ use crate::protocol::{MediaSnapshot, PeerInfo, ServerMessage};
 pub type SharedState = Arc<AppState>;
 
 pub struct AppState {
+    pub pending_slots: Arc<tokio::sync::Semaphore>,
     pub identity: crate::runtime::BrokerIdentity,
     pub shutdown: tokio_util::sync::CancellationToken,
     pub rooms: DashMap<String, Arc<RoomEntry>>,
@@ -22,6 +23,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(gdrive_api_key: Option<String>) -> Self {
         Self {
+            pending_slots: Arc::new(tokio::sync::Semaphore::new(64)),
             identity: crate::runtime::BrokerIdentity::new(),
             shutdown: tokio_util::sync::CancellationToken::new(),
             rooms: DashMap::new(),
@@ -41,6 +43,7 @@ impl AppState {
 }
 
 pub struct RoomEntry {
+    pub access: RwLock<crate::admission::Access>,
     pub room_id: String,
     pub session_id: String,
     pub host_peer_id: RwLock<String>,
@@ -54,6 +57,7 @@ impl RoomEntry {
     pub fn new(room_id: String) -> Self {
         let (tx, _rx) = broadcast::channel(1024);
         Self {
+            access: RwLock::new(crate::admission::Access::default()),
             room_id,
             session_id: uuid::Uuid::new_v4().to_string(),
             host_peer_id: RwLock::new(String::new()),
@@ -84,6 +88,8 @@ pub const MAX_ROOM_PEERS: usize = 32;
 pub const DIRECT_QUEUE_CAPACITY: usize = 128;
 
 pub struct PeerLease {
+    fixture: bool,
+    pub resume_token: String,
     _connection_permit: tokio::sync::OwnedSemaphorePermit,
     pub state: SharedState,
     pub room: Arc<RoomEntry>,
@@ -102,25 +108,76 @@ impl PeerLease {
         peer_id: String,
         nickname: String,
     ) -> Result<Self, &'static str> {
+        Self::enter(
+            state,
+            room_id,
+            peer_id,
+            nickname,
+            crate::admission::EnterRequest {
+                intent: "fixture".into(),
+                ..Default::default()
+            },
+        )
+        .map_err(|error| match error {
+            crate::admission::Rejection::Denied(reason) => reason,
+            _ => "Approval required",
+        })
+    }
+
+    pub fn enter(
+        state: SharedState,
+        room_id: String,
+        peer_id: String,
+        nickname: String,
+        request: crate::admission::EnterRequest,
+    ) -> Result<Self, crate::admission::Rejection> {
+        use crate::admission::{publish, Rejection};
         let permit = state
             .connection_slots
             .clone()
             .try_acquire_owned()
-            .map_err(|_| "Server is full")?;
+            .map_err(|_| Rejection::Denied("Server is full"))?;
         // Membership snapshot/insertion and cleanup use the same room-map entry lock.
         // No guard escapes this synchronous block or reaches an await.
-        let (room, peer, existing_peers, media, broadcast_rx, direct_rx, disconnect) = {
-            let entry = state
-                .rooms
-                .entry(room_id.clone())
-                .or_insert_with(|| Arc::new(RoomEntry::new(room_id)));
+        let (room, peer, existing_peers, media, broadcast_rx, direct_rx, disconnect, resume_token) = {
+            let entry = match state.rooms.entry(room_id.clone()) {
+                dashmap::mapref::entry::Entry::Occupied(entry) => {
+                    if request.intent == "create" && request.resume_token.is_none() {
+                        return Err(Rejection::Denied("This room is already running"));
+                    }
+                    entry.into_ref()
+                }
+                dashmap::mapref::entry::Entry::Vacant(entry) => {
+                    if request.intent != "create" && request.intent != "fixture" {
+                        return Err(Rejection::Denied(
+                            "Room not found. Ask the creator for its code",
+                        ));
+                    }
+                    if request.resume_token.is_some() {
+                        return Err(Rejection::Denied("Room session expired"));
+                    }
+                    entry.insert(Arc::new(RoomEntry::new(room_id)))
+                }
+            };
             let room = entry.value().clone();
             if room.peers.contains_key(&peer_id) {
-                return Err("Peer ID already connected");
+                return Err(Rejection::Denied("Peer ID already connected"));
             }
             if room.peers.len() >= MAX_ROOM_PEERS {
-                return Err("Room is full");
+                return Err(Rejection::Denied("Room is full"));
             }
+            let creator = room.peers.is_empty();
+            let resume_token = {
+                let mut access = room.access.write();
+                match access.authorize(&request, &room.session_id, &nickname, creator) {
+                    Ok(token) => token,
+                    Err(error) => {
+                        drop(access);
+                        publish(&room);
+                        return Err(error);
+                    }
+                }
+            };
             let peer = PeerInfo {
                 peer_id: peer_id.clone(),
                 session_id: uuid::Uuid::new_v4().to_string(),
@@ -136,6 +193,13 @@ impl PeerLease {
             let (tx, direct_rx) = mpsc::channel(DIRECT_QUEUE_CAPACITY);
             let disconnect = Arc::new(Notify::new());
             room.peers.insert(peer_id.clone(), peer.clone());
+            {
+                let mut access = room.access.write();
+                access
+                    .connected
+                    .insert(peer_id.clone(), resume_token.clone());
+                access.revision += 1;
+            }
             if room.host_peer_id.read().is_empty() {
                 *room.host_peer_id.write() = peer_id.clone();
             }
@@ -150,16 +214,19 @@ impl PeerLease {
                 .tx
                 .send(ServerMessage::PeerJoined { peer: peer.clone() });
             (
-                room,
+                room.clone(),
                 peer,
                 existing_peers,
                 media,
                 broadcast_rx,
                 direct_rx,
                 disconnect,
+                resume_token,
             )
         };
         Ok(Self {
+            fixture: request.intent == "fixture",
+            resume_token,
             _connection_permit: permit,
             state,
             room,
@@ -191,7 +258,18 @@ impl Drop for PeerLease {
             }
             room.peer_senders.remove(&self.peer.peer_id);
             room.peers.remove(&self.peer.peer_id);
+            {
+                let mut access = room.access.write();
+                access.connected.remove(&self.peer.peer_id);
+                if self.fixture {
+                    access.identities.remove(&self.resume_token);
+                }
+                access.revision += 1;
+            }
             if room.peers.is_empty() {
+                for (_, pending) in room.access.write().pending.drain() {
+                    let _ = pending.reply.send(Err("Room closed".into()));
+                }
                 entry.remove();
             } else {
                 if *room.host_peer_id.read() == self.peer.peer_id {
@@ -206,6 +284,7 @@ impl Drop for PeerLease {
                     peer_id: self.peer.peer_id.clone(),
                     host_peer_id: room.host_peer_id.read().clone(),
                 });
+                crate::admission::publish(room);
             }
         }
     }

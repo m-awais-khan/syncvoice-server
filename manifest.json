@@ -1,5 +1,5 @@
 {
-  "scope": "backend-only source, not a deployed or Linux-verified build",
+  "scope": "Phase5B backend-only source update; deployment and final device gate pending",
   "files": [
     {
       "path": "backend/Cargo.toml",
@@ -8,6 +8,10 @@
     {
       "path": "backend/Cargo.lock",
       "sha256": "bd09b5b54a5a9294a6a3aab37f14ae0798b954c17313b90c208738b39a137b78"
+    },
+    {
+      "path": "backend/src/admission.rs",
+      "sha256": "9c8f9563c5d5f6edadbc1e85b3fbcd0ea7eab9c982b356641a2668cd3d300bb1"
     },
     {
       "path": "backend/src/embedded.rs",
@@ -19,7 +23,7 @@
     },
     {
       "path": "backend/src/lib.rs",
-      "sha256": "c5ba9170e22249a5aba1c0e8f154a026ebf93958e8228f6ab751b87f38c6e5d8"
+      "sha256": "d4823bbffb3a01eee75bcd6fd199c621b4549c3a26d23bea97ec7877e70f48fa"
     },
     {
       "path": "backend/src/main.rs",
@@ -27,7 +31,7 @@
     },
     {
       "path": "backend/src/protocol.rs",
-      "sha256": "40a1672cf87efd8773fbbad5cb0959ceed4318a65f1a5cabe9000f213018041f"
+      "sha256": "fd1fb9a5677a1a280524a9eae59770d05ecdad2365cdee62df5754b78f79af9a"
     },
     {
       "path": "backend/src/rtc.rs",
@@ -35,19 +39,27 @@
     },
     {
       "path": "backend/src/runtime.rs",
-      "sha256": "c8565ee223e47113ab1b8d3586e6d87c56e69b2390bb4c8f6a5a1bb983e7bfb6"
+      "sha256": "fd362ca25655d2008ca071a6a3e473c6e0e6fa8f80c682db1195c4b0cf5399b4"
     },
     {
       "path": "backend/src/state.rs",
-      "sha256": "5040acc77f77733c53545dc134934c0d663839cd933ceaa5ec36de335ed36e7d"
+      "sha256": "00460c034d55b38d28c22b318f764d0b2873308c550ca3027d9c342a3ac972f6"
     },
     {
       "path": "backend/src/ws_handler.rs",
-      "sha256": "d60f34cf53d72ecd03b5870014210afb6f850beebd1af7d25544c9cc62594ef1"
+      "sha256": "24da94a4b53e6224752412ff75c567eeec887c563dd14acdea97c2ba24b686b7"
+    },
+    {
+      "path": "backend/tests/admission_socket_test.rs",
+      "sha256": "5690520106a16e9fbd13f791321d4d61d6fa1c0b49ecd12ac4abe2d8e3bb7dcb"
+    },
+    {
+      "path": "backend/tests/admission_test.rs",
+      "sha256": "8ea0745700f4f0930c78b21d7efbdeae5697e2cd4cef5625dd472a038033d7c5"
     },
     {
       "path": "backend/tests/embedded_test.rs",
-      "sha256": "c1b38e84e46c1d7d0141d539158d2a27e95ae498ba6ccf97726d06d80a52523c"
+      "sha256": "e9d63e075afd48d6fcd156e22c975662896278466f98b11f626e2234f59ab952"
     },
     {
       "path": "backend/tests/gdrive_matrix_test.rs",
@@ -59,11 +71,11 @@
     },
     {
       "path": "backend/tests/media_source_test.rs",
-      "sha256": "10a1a2ca5857aed402afb8d39160e7f742ff20872769f82dcae363efd5ea3c0f"
+      "sha256": "7c830fdf6d7b6586a2c372d662e78fe9ee0f50823fd0f1d88fd0ad00ffc98233"
     },
     {
       "path": "backend/tests/room_reliability_test.rs",
-      "sha256": "0720244be4eecf8ce483f4e32da4a80fea043c84a30b018d67f6ff0dfb41f599"
+      "sha256": "0df2c6afa45956bb9e1a1ab5b4158dfa52b76631c5c9ff2414f1232df03d98ea"
     },
     {
       "path": "backend/tests/runtime_test.rs",
@@ -71,31 +83,19 @@
     },
     {
       "path": "backend/tests/server_test.rs",
-      "sha256": "028eb7268158e63a210584b6ac3568453bcddb5f7504a2c3f27d42b82697684e"
+      "sha256": "48383ad21934c2b27cdbe8740d2c3a91cab43343a02e2942a28fa3361b4b1f8d"
     },
     {
       "path": "backend/tests/ws_signaling_test.rs",
-      "sha256": "e39b6b033476822638146064b51ca8fad8c54ac92b248072527238fa55b0bc44"
-    },
-    {
-      "path": "docs/PUBLIC_SERVER.md",
-      "sha256": "316dd9acf218a073a7d341766b8a12f77f818cf86072cfbe1d4a153abd00daa3"
+      "sha256": "1dae82019692106254386f65d3ae0dea1651c22053963ad7c94ba5258dc1c57a"
     },
     {
       "path": "docs/RENDER_DEPLOYMENT.md",
-      "sha256": "484b8b209a128ae3f05c4b8673302da29c5904c7cfc6cdc1213f7ce8a4468942"
+      "sha256": "c11bc333811a85fb90d86108bb715dcde02ed63a2e06aade803465e184d8d860"
     },
     {
-      "path": "README.md",
-      "sha256": "bfd9a66b1e3662194ab41ea6643e9dc24528450991d32bd0d3e84c77345d1f02"
-    },
-    {
-      "path": ".gitignore",
-      "sha256": "74984bae276895cffe224be36531284481e5d145aaca6e2bc36e67c948fc510c"
-    },
-    {
-      "path": "northflank.env.example",
-      "sha256": "3e106f514d0e87dc5b7da3693b763df4c2f04e3167025a7d50dd8202a8047765"
+      "path": "docs/PHASE_5B_VALIDATION.md",
+      "sha256": "0c0f13dface11a1f8a4efef7a8b098c2a811be455185d01851f79deb9982b304"
     }
   ]
 }

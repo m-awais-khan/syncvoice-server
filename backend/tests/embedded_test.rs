@@ -10,9 +10,11 @@ async fn private_broker_has_owned_lifecycle_and_independent_room_state() {
     assert_ne!(first.address(), second.address());
     let address = first.address();
     let state = first.state();
-    let (mut socket, _) = connect_async(format!("ws://{address}/ws/native-test?nickname=Native"))
-        .await
-        .unwrap();
+    let (mut socket, _) = connect_async(format!(
+        "ws://{address}/ws/native-test?intent=create&nickname=Native"
+    ))
+    .await
+    .unwrap();
     let welcome = socket.next().await.unwrap().unwrap().into_text().unwrap();
     assert!(welcome.contains("ROOM_WELCOME"));
     first.shutdown().await;
@@ -25,7 +27,7 @@ async fn private_broker_has_owned_lifecycle_and_independent_room_state() {
     .expect("Shutdown must drop upgraded WebSocket peer leases and rooms");
     assert!(tokio::net::TcpStream::connect(address).await.is_err());
     let (mut other, _) = connect_async(format!(
-        "ws://{}/ws/native-test?nickname=Other",
+        "ws://{}/ws/native-test?intent=create&nickname=Other",
         second.address()
     ))
     .await

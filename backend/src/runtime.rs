@@ -86,6 +86,7 @@ impl BrokerConfig {
 pub struct BrokerIdentity {
     pub service: &'static str,
     pub protocol_version: u8,
+    pub room_access_version: u8,
     pub instance_id: String,
     pub version: &'static str,
 }
@@ -94,6 +95,7 @@ impl BrokerIdentity {
         Self {
             service: SERVICE,
             protocol_version: PROTOCOL_VERSION,
+            room_access_version: 1,
             instance_id: uuid::Uuid::new_v4().to_string(),
             version: env!("CARGO_PKG_VERSION"),
         }

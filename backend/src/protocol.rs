@@ -34,6 +34,13 @@ impl Default for MediaSnapshot {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ClientMessage {
+    RoomEnter {
+        #[serde(flatten)]
+        entry: crate::admission::EnterRequest,
+    },
+    RoomAdmin {
+        command: crate::admission::AdminAction,
+    },
     WebrtcOffer {
         target_peer_id: String,
         sdp: String,
@@ -68,6 +75,21 @@ pub enum ClientMessage {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ServerMessage {
+    RoomAdminState {
+        policy: crate::admission::Policy,
+        invite: String,
+        requests: Vec<crate::admission::PendingInfo>,
+    },
+    AdmissionPending {
+        request_id: String,
+        timeout_seconds: u64,
+    },
+    RoomPolicy {
+        policy: crate::admission::Policy,
+    },
+    RoomError {
+        message: String,
+    },
     RoomWelcome {
         peer_id: String,
         session_id: String,
@@ -79,6 +101,12 @@ pub enum ServerMessage {
         rtc_config: Option<crate::rtc::RtcConfig>,
         #[serde(default = "drive_default")]
         drive_enabled: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        policy: Option<crate::admission::Policy>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resume_token: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        invite: Option<String>,
     },
     PeerJoined {
         peer: PeerInfo,

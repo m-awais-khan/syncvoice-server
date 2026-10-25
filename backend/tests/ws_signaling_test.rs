@@ -10,17 +10,32 @@ use tokio_tungstenite::tungstenite::Message;
 async fn recv_json(
     stream: &mut (impl StreamExt<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin),
 ) -> ServerMessage {
-    let msg = timeout(Duration::from_secs(3), stream.next())
-        .await
-        .expect("Timed out waiting for WebSocket message")
-        .expect("Stream ended unexpectedly")
-        .expect("WebSocket protocol error");
+    timeout(Duration::from_secs(3), async {
+        loop {
+            let msg = stream
+                .next()
+                .await
+                .expect("Stream ended unexpectedly")
+                .expect("WebSocket protocol error");
 
-    match msg {
-        Message::Text(text) => serde_json::from_str::<ServerMessage>(&text)
-            .expect("Failed to deserialize ServerMessage"),
-        other => panic!("Expected text message, got: {:?}", other),
-    }
+            match msg {
+                Message::Text(text) => {
+                    let message = serde_json::from_str::<ServerMessage>(&text)
+                        .expect("Failed to deserialize ServerMessage");
+                    if matches!(
+                        message,
+                        ServerMessage::RoomPolicy { .. } | ServerMessage::RoomAdminState { .. }
+                    ) {
+                        continue;
+                    }
+                    return message;
+                }
+                other => panic!("Expected text message, got: {:?}", other),
+            }
+        }
+    })
+    .await
+    .expect("Timed out waiting for WebSocket message")
 }
 
 #[tokio::test]
@@ -40,7 +55,10 @@ async fn test_ws_signaling_multi_peer_lifecycle() {
     let base_ws = format!("ws://127.0.0.1:{}", addr.port());
 
     // 1. Connect Client 1 (Alice)
-    let url_1 = format!("{}/ws/anime-room-1?peer_id=peer-1&nickname=Alice", base_ws);
+    let url_1 = format!(
+        "{}/ws/anime-room-1?intent=create&peer_id=peer-1&nickname=Alice",
+        base_ws
+    );
     let (ws_1, _) = connect_async(&url_1)
         .await
         .expect("Failed to connect peer 1");
@@ -145,7 +163,7 @@ async fn test_ws_signaling_multi_peer_lifecycle() {
     }
 
     // Charlie (peer 3) must NOT receive this WebrtcOffer
-    let charlie_recv = timeout(Duration::from_millis(150), stream_3.next()).await;
+    let charlie_recv = timeout(Duration::from_millis(150), recv_json(&mut stream_3)).await;
     assert!(
         charlie_recv.is_err(),
         "Charlie should NOT receive WebrtcOffer targeted at Bob"

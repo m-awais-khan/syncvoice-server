@@ -47,9 +47,17 @@ async fn receive(socket: &mut Socket, predicate: impl Fn(&ServerMessage) -> bool
     .expect("expected message")
 }
 async fn join(server: &Server, peer_id: &str) -> (Socket, ServerMessage) {
-    let (mut socket, _) = connect_async(format!("{}/ws/test?peer_id={}", server.base, peer_id))
-        .await
-        .unwrap();
+    let intent = if server.state.rooms.contains_key("test") {
+        "join"
+    } else {
+        "create"
+    };
+    let (mut socket, _) = connect_async(format!(
+        "{}/ws/test?intent={intent}&peer_id={}",
+        server.base, peer_id
+    ))
+    .await
+    .unwrap();
     let welcome = receive(&mut socket, |message| {
         matches!(message, ServerMessage::RoomWelcome { .. })
     })
@@ -72,7 +80,7 @@ async fn targeted_fallback_does_not_echo_or_reach_other_peers_and_rejects_spoofe
         unreachable!()
     };
     let envelope = serde_json::json!({ "version": 1, "id": "packet-1", "roomSessionId": room_session_id,
-        "senderSessionId": session_id, "packet": { "type": "CHAT_MSG", "text": "hello" } });
+        "senderSessionId": session_id, "policyRevision":server.state.rooms.get("test").unwrap().access.read().revision, "packet": { "type": "CHAT_MSG", "text": "hello" } });
     let message = ClientMessage::FallbackSyncPacket {
         target_peer_ids: vec!["carol".into()],
         payload: envelope.clone(),

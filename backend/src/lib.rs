@@ -1,3 +1,4 @@
+pub mod admission;
 pub mod embedded;
 pub mod gdrive_proxy;
 pub mod protocol;

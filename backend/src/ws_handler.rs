@@ -20,6 +20,7 @@ const SEND_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Deserialize)]
 pub struct WsQuery {
+    pub intent: Option<String>,
     pub nickname: Option<String>,
     pub peer_id: Option<String>,
 }
@@ -39,9 +40,26 @@ pub async fn ws_handler(
     if !valid_label(&room_id, 64) || !valid_label(&peer_id, 128) || !valid_label(&nickname, 64) {
         return StatusCode::BAD_REQUEST.into_response();
     }
+    let intent = query.intent.unwrap_or_else(|| "join".into());
+    if !["enter", "create", "join"].contains(&intent.as_str()) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let Ok(admission_permit) = state.pending_slots.clone().try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
     ws.max_message_size(MAX_MESSAGE_BYTES)
         .max_frame_size(MAX_MESSAGE_BYTES)
-        .on_upgrade(move |socket| handle_socket(socket, room_id, peer_id, nickname, state))
+        .on_upgrade(move |socket| {
+            handle_socket(
+                socket,
+                room_id,
+                peer_id,
+                nickname,
+                state,
+                intent,
+                admission_permit,
+            )
+        })
         .into_response()
 }
 
@@ -66,24 +84,103 @@ async fn handle_socket(
     peer_id: String,
     nickname: String,
     state: SharedState,
+    intent: String,
+    admission_permit: tokio::sync::OwnedSemaphorePermit,
 ) {
     let shutdown = state.shutdown.clone();
     if shutdown.is_cancelled() {
         return;
     }
-    let mut lease = match PeerLease::join(state, room_id, peer_id, nickname) {
-        Ok(lease) => lease,
-        Err(reason) => {
-            let _ = timeout(
+    let mut request = crate::admission::EnterRequest {
+        intent: intent.clone(),
+        ..Default::default()
+    };
+    if intent == "enter" {
+        match timeout(Duration::from_secs(10), socket.recv()).await {
+            Ok(Some(Ok(Message::Text(text)))) => {
+                match serde_json::from_str::<ClientMessage>(&text) {
+                    Ok(ClientMessage::RoomEnter { entry })
+                        if ["create", "join"].contains(&entry.intent.as_str())
+                            && entry.invite.as_ref().is_none_or(|v| v.len() <= 128)
+                            && entry.resume_token.as_ref().is_none_or(|v| v.len() <= 128) =>
+                    {
+                        request = entry
+                    }
+                    _ => return,
+                }
+            }
+            _ => return,
+        }
+    }
+    let mut admission = PeerLease::enter(
+        state.clone(),
+        room_id.clone(),
+        peer_id.clone(),
+        nickname.clone(),
+        request.clone(),
+    );
+    if let Err(crate::admission::Rejection::Pending {
+        request_id,
+        receiver,
+    }) = admission
+    {
+        let Some(room) = state.rooms.get(&room_id).map(|r| r.value().clone()) else {
+            return;
+        };
+        let _pending = PendingLease {
+            room: room.clone(),
+            request_id: request_id.clone(),
+        };
+        let pending = ServerMessage::AdmissionPending {
+            request_id,
+            timeout_seconds: 120,
+        };
+        if !matches!(
+            timeout(
                 SEND_TIMEOUT,
-                socket.send(Message::Close(Some(CloseFrame {
-                    code: 1008,
-                    reason: reason.into(),
-                }))),
+                socket.send(Message::Text(
+                    serde_json::to_string(&pending).unwrap().into()
+                ))
             )
-            .await;
+            .await,
+            Ok(Ok(()))
+        ) {
             return;
         }
+        let deadline = tokio::time::sleep(crate::admission::APPROVAL_TIMEOUT);
+        tokio::pin!(deadline);
+        tokio::pin!(receiver);
+        let result = loop {
+            tokio::select! {
+                result=&mut receiver=>break result.unwrap_or_else(|_|Err("Room closed".into())),
+                _=&mut deadline=>break Err("Approval request expired".into()),
+                _=shutdown.cancelled()=>return,
+                message=socket.recv()=>match message {
+                    Some(Ok(Message::Ping(data)))=>{let _=socket.send(Message::Pong(data)).await;},
+                    Some(Ok(Message::Pong(_)))=>{},
+                    _=>return,
+                }
+            }
+        };
+        match result {
+            Ok(token) => {
+                request.resume_token = Some(token);
+                request.room_session_id = Some(room.session_id.clone());
+                admission = PeerLease::enter(state.clone(), room_id, peer_id, nickname, request);
+            }
+            Err(reason) => {
+                reject(&mut socket, &reason).await;
+                return;
+            }
+        }
+    }
+    let mut lease = match admission {
+        Ok(lease) => lease,
+        Err(crate::admission::Rejection::Denied(reason)) => {
+            reject(&mut socket, reason).await;
+            return;
+        }
+        Err(_) => return,
     };
     let (mut sink, mut stream) = socket.split();
     let welcome = ServerMessage::RoomWelcome {
@@ -95,10 +192,19 @@ async fn handle_socket(
         host_peer_id: lease.room.host_peer_id.read().clone(),
         rtc_config: lease.state.rtc_config.clone(),
         drive_enabled: lease.state.drive_enabled,
+        policy: Some(lease.room.access.read().policy(&lease.room)),
+        resume_token: Some(lease.resume_token.clone()),
+        invite: if lease.room.access.read().is_admin(&lease.peer.peer_id) {
+            Some(lease.room.access.read().invite.clone())
+        } else {
+            None
+        },
     };
     if !send_json(&mut sink, &welcome).await {
         return;
     }
+    drop(admission_permit);
+    crate::admission::publish(&lease.room);
     let mut heartbeat = tokio::time::interval_at(
         Instant::now() + Duration::from_secs(5),
         Duration::from_secs(5),
@@ -109,7 +215,10 @@ async fn handle_socket(
     loop {
         tokio::select! {
             _ = shutdown.cancelled() => break,
-            _ = lease.disconnect.notified() => break,
+            _ = lease.disconnect.notified() => {
+                let _=send(&mut sink,Message::Close(Some(CloseFrame {code:1008,reason:"Room membership ended. Rejoin with a new admission request".into()}))).await;
+                break;
+            },
             _ = heartbeat.tick() => {
                 if last_received.elapsed() > Duration::from_secs(20) { break; }
                 if !send(&mut sink, Message::Ping(Vec::new().into())).await { break; }
@@ -136,6 +245,7 @@ async fn handle_socket(
                                 messages_in_window += 1;
                                 if messages_in_window > 200 { break; }
                                 if let Ok(message) = serde_json::from_str::<ClientMessage>(&text) {
+                                    if !lease.room.peers.get(&lease.peer.peer_id).is_some_and(|p|p.session_id==lease.peer.session_id) {break;}
                                     if !lease.state.drive_enabled && matches!(&message, ClientMessage::SetMediaSource { source_mode, .. } if source_mode != "local") { continue; }
                                     handle_client_message(message, &lease.peer.peer_id, &lease.peer.session_id, &lease.room);
                                 }
@@ -153,6 +263,29 @@ async fn handle_socket(
     // PeerLease cleans up failed sends, disconnects, and task cancellation alike.
 }
 
+async fn reject(socket: &mut WebSocket, reason: &str) {
+    let _ = timeout(
+        SEND_TIMEOUT,
+        socket.send(Message::Close(Some(CloseFrame {
+                // An old transport may still hold the same authorized membership
+                // until its heartbeat expires. Keep client retry/recovery alive.
+                code: if reason=="This membership is already connected" {1013} else {1008},
+            reason: reason.to_string().into(),
+        }))),
+    )
+    .await;
+}
+struct PendingLease {
+    room: std::sync::Arc<RoomEntry>,
+    request_id: String,
+}
+impl Drop for PendingLease {
+    fn drop(&mut self) {
+        self.room.access.write().pending.remove(&self.request_id);
+        crate::admission::publish(&self.room);
+    }
+}
+
 fn send_to(room: &RoomEntry, target: &str, message: ServerMessage) {
     let sender = room
         .peer_senders
@@ -165,6 +298,17 @@ fn send_to(room: &RoomEntry, target: &str, message: ServerMessage) {
 
 fn handle_client_message(message: ClientMessage, sender: &str, session: &str, room: &RoomEntry) {
     match message {
+        ClientMessage::RoomAdmin { command } => {
+            if let Err(message) = crate::admission::administer(room, sender, command) {
+                send_to(
+                    room,
+                    sender,
+                    ServerMessage::RoomError {
+                        message: message.into(),
+                    },
+                );
+            }
+        }
         ClientMessage::WebrtcOffer {
             target_peer_id,
             sdp,
@@ -273,6 +417,20 @@ fn handle_client_message(message: ClientMessage, sender: &str, session: &str, ro
                 || payload.get("senderSessionId").and_then(|v| v.as_str()) != Some(session)
             {
                 return;
+            }
+            if payload.pointer("/packet/type").and_then(|v| v.as_str()) == Some("CHAT_MSG") {
+                let access = room.access.read();
+                let allowed = access
+                    .connected
+                    .get(sender)
+                    .and_then(|token| access.identities.get(token))
+                    .is_some_and(|identity| identity.chat && !identity.kicked);
+                if !allowed
+                    || payload.get("policyRevision").and_then(|v| v.as_u64())
+                        != Some(access.revision)
+                {
+                    return;
+                }
             }
             let targets: std::collections::HashSet<_> = target_peer_ids.into_iter().collect();
             for target in targets {

@@ -74,9 +74,11 @@ async fn joined_clients_receive_relay_settings_and_local_only_server_rejects_dri
     let server = tokio::spawn(async move {
         axum::serve(listener, app).await.unwrap();
     });
-    let (mut socket, _) = connect_async(format!("ws://{address}/ws/public-local?nickname=Alice"))
-        .await
-        .unwrap();
+    let (mut socket, _) = connect_async(format!(
+        "ws://{address}/ws/public-local?intent=create&nickname=Alice"
+    ))
+    .await
+    .unwrap();
     let welcome = socket.next().await.unwrap().unwrap().into_text().unwrap();
     let welcome: serde_json::Value = serde_json::from_str(&welcome).unwrap();
     assert_eq!(welcome["drive_enabled"], false);

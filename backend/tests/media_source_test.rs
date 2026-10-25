@@ -25,7 +25,7 @@ async fn send(socket: &mut Socket, value: Value) {
 async fn source_transitions_clear_obsolete_fingerprints_for_existing_and_late_peers() {
     let broker = EmbeddedBroker::start().await.unwrap();
     let url = format!("{}/ws/media-source", broker.endpoint().ws_url);
-    let (mut a, _) = connect_async(&url).await.unwrap();
+    let (mut a, _) = connect_async(format!("{url}?intent=create")).await.unwrap();
     let wa = receive(&mut a, "ROOM_WELCOME").await;
     let (mut b, _) = connect_async(&url).await.unwrap();
     let wb = receive(&mut b, "ROOM_WELCOME").await;
