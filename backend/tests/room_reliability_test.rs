@@ -149,6 +149,17 @@ async fn duplicate_peer_cannot_replace_or_clean_up_the_original_connection() {
         .unwrap()
         .unwrap()
         .unwrap();
+    let Message::Text(text) = message else {
+        panic!("Admission rejection data must precede close")
+    };
+    assert!(
+        matches!(serde_json::from_str::<ServerMessage>(&text).unwrap(),ServerMessage::AdmissionRejected{message} if message.contains("already connected"))
+    );
+    let message = timeout(Duration::from_secs(2), duplicate.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
     assert!(matches!(message, Message::Close(Some(frame)) if u16::from(frame.code) == 1008));
     drop(duplicate);
     let room = server.state.rooms.get("test").unwrap();
