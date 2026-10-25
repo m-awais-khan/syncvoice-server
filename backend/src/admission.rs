@@ -215,8 +215,8 @@ pub enum AdminAction {
     Permissions {
         peer_id: String,
         session_id: String,
-        talk: bool,
-        chat: bool,
+        talk: Option<bool>,
+        chat: Option<bool>,
     },
     Kick {
         peer_id: String,
@@ -328,8 +328,12 @@ pub fn administer(
             match command {
                 AdminAction::Permissions { talk, chat, .. } => {
                     let identity = access.identities.get_mut(&token).unwrap();
-                    identity.talk = talk;
-                    identity.chat = chat;
+                    if let Some(talk) = talk {
+                        identity.talk = talk;
+                    }
+                    if let Some(chat) = chat {
+                        identity.chat = chat;
+                    }
                 }
                 AdminAction::Kick { peer_id, .. } => {
                     access.identities.get_mut(&token).unwrap().kicked = true;

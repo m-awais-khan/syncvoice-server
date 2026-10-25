@@ -226,8 +226,8 @@ fn permissions_require_admin_and_exact_session_and_kick_revokes_reconnect() {
         AdminAction::Permissions {
             peer_id: "guest".into(),
             session_id: "old".into(),
-            talk: false,
-            chat: false
+            talk: Some(false),
+            chat: Some(false)
         }
     )
     .is_err());
@@ -237,8 +237,8 @@ fn permissions_require_admin_and_exact_session_and_kick_revokes_reconnect() {
         AdminAction::Permissions {
             peer_id: "guest".into(),
             session_id: guest.peer.session_id.clone(),
-            talk: false,
-            chat: false,
+            talk: Some(false),
+            chat: Some(false),
         },
     )
     .unwrap();

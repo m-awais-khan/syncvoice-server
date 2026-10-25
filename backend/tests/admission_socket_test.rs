@@ -140,13 +140,23 @@ async fn fallback_chat_permissions_and_policy_revision_are_enforced_on_server() 
         receive(&mut owner, "FALLBACK_SYNC_PACKET").await["payload"]["id"],
         "allowed"
     );
-    send(&mut owner,json!({"type":"ROOM_ADMIN","command":{"action":"permissions","peer_id":"guest","session_id":welcome["session_id"],"talk":false,"chat":false}})).await;
+    // Independent rapid edits must not restore the other's stale permission.
+    send(&mut owner,json!({"type":"ROOM_ADMIN","command":{"action":"permissions","peer_id":"guest","session_id":welcome["session_id"],"talk":false}})).await;
+    send(&mut owner,json!({"type":"ROOM_ADMIN","command":{"action":"permissions","peer_id":"guest","session_id":welcome["session_id"],"chat":false}})).await;
     let policy = loop {
         let p = receive(&mut guest, "ROOM_POLICY").await;
-        if p["policy"]["revision"].as_u64().unwrap() > revision {
+        if p["policy"]["revision"].as_u64().unwrap() > revision + 1 {
             break p;
         }
     };
+    let permissions = policy["policy"]["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["peer_id"] == "guest")
+        .unwrap();
+    assert_eq!(permissions["talk"], false);
+    assert_eq!(permissions["chat"], false);
     send(
         &mut guest,
         envelope(policy["policy"]["revision"].as_u64().unwrap(), "blocked"),
