@@ -9,6 +9,7 @@ use tokio::sync::oneshot;
 pub const MAX_PENDING: usize = 16;
 pub const MAX_IDENTITIES: usize = 128;
 pub const APPROVAL_TIMEOUT: Duration = Duration::from_secs(120);
+pub const ADMIN_RECOVERY_GRACE: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Default, Deserialize, Serialize, Debug, PartialEq)]
 pub struct EnterRequest {
@@ -45,6 +46,7 @@ pub struct PendingInfo {
     pub nickname: String,
 }
 pub struct Identity {
+    pub admitted_order: u64,
     pub talk: bool,
     pub chat: bool,
     pub kicked: bool,
@@ -55,6 +57,9 @@ pub struct Pending {
     pub reply: oneshot::Sender<Result<String, String>>,
 }
 pub struct Access {
+    next_order: u64,
+    pub admin_absence: Option<(u64, tokio::time::Instant)>,
+    admin_generation: u64,
     pub revision: u64,
     pub private: bool,
     pub approval_required: bool,
@@ -74,6 +79,9 @@ pub fn capability() -> String {
 impl Default for Access {
     fn default() -> Self {
         Self {
+            next_order: 0,
+            admin_absence: None,
+            admin_generation: 0,
             revision: 0,
             private: false,
             approval_required: false,
@@ -163,15 +171,56 @@ impl Access {
     }
     pub fn new_identity(&mut self) -> String {
         let token = capability();
+        self.next_order += 1;
         self.identities.insert(
             token.clone(),
             Identity {
+                admitted_order: self.next_order,
                 talk: true,
                 chat: true,
                 kicked: false,
             },
         );
         token
+    }
+    pub fn admin_connected(&mut self) {
+        self.admin_generation += 1;
+        self.admin_absence = None;
+    }
+    pub fn begin_admin_recovery(&mut self) -> (u64, tokio::time::Instant) {
+        self.admin_generation += 1;
+        let pending = (
+            self.admin_generation,
+            tokio::time::Instant::now() + ADMIN_RECOVERY_GRACE,
+        );
+        self.admin_absence = Some(pending);
+        pending
+    }
+    pub fn succeed_absent_admin(&mut self, generation: u64) -> bool {
+        let Some((expected, deadline)) = self.admin_absence else {
+            return false;
+        };
+        if expected != generation
+            || tokio::time::Instant::now() < deadline
+            || self.connected.values().any(|token| token == &self.admin)
+        {
+            return false;
+        }
+        let successor = self
+            .connected
+            .iter()
+            .filter_map(|(peer, token)| {
+                let identity = self.identities.get(token)?;
+                (!identity.kicked).then_some((identity.admitted_order, peer.clone(), token.clone()))
+            })
+            .min();
+        let Some((_, _, token)) = successor else {
+            return false;
+        };
+        self.admin = token;
+        self.admin_connected();
+        self.revision += 1;
+        true
     }
     pub fn is_admin(&self, peer_id: &str) -> bool {
         self.connected
@@ -359,6 +408,7 @@ pub fn administer(
                 }
                 AdminAction::Transfer { .. } => {
                     access.admin = token;
+                    access.admin_connected();
                 }
                 _ => unreachable!(),
             }

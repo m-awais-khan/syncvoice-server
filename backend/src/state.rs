@@ -169,6 +169,9 @@ impl PeerLease {
             let creator = room.peers.is_empty();
             let resume_token = {
                 let mut access = room.access.write();
+                if let Some((generation, _)) = access.admin_absence {
+                    access.succeed_absent_admin(generation);
+                }
                 match access.authorize(&request, &room.session_id, &nickname, creator) {
                     Ok(token) => token,
                     Err(error) => {
@@ -198,6 +201,9 @@ impl PeerLease {
                 access
                     .connected
                     .insert(peer_id.clone(), resume_token.clone());
+                if access.admin == resume_token {
+                    access.admin_connected();
+                }
                 access.revision += 1;
             }
             if room.host_peer_id.read().is_empty() {
@@ -258,14 +264,19 @@ impl Drop for PeerLease {
             }
             room.peer_senders.remove(&self.peer.peer_id);
             room.peers.remove(&self.peer.peer_id);
-            {
+            let admin_recovery = {
                 let mut access = room.access.write();
                 access.connected.remove(&self.peer.peer_id);
                 if self.fixture {
                     access.identities.remove(&self.resume_token);
                 }
                 access.revision += 1;
-            }
+                if access.admin == self.resume_token && !room.peers.is_empty() {
+                    Some(access.begin_admin_recovery())
+                } else {
+                    None
+                }
+            };
             if room.peers.is_empty() {
                 for (_, pending) in room.access.write().pending.drain() {
                     let _ = pending.reply.send(Err("Room closed".into()));
@@ -285,7 +296,40 @@ impl Drop for PeerLease {
                     host_peer_id: room.host_peer_id.read().clone(),
                 });
                 crate::admission::publish(room);
+                if let Some((generation, deadline)) = admin_recovery {
+                    schedule_admin_succession(&self.state, room, generation, deadline);
+                }
             }
         }
     }
+}
+
+fn schedule_admin_succession(
+    state: &SharedState,
+    room: &Arc<RoomEntry>,
+    generation: u64,
+    deadline: tokio::time::Instant,
+) {
+    let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+        return;
+    };
+    let state = Arc::downgrade(state);
+    let room = Arc::downgrade(room);
+    runtime.spawn(async move {
+        tokio::time::sleep_until(deadline).await;
+        let (Some(state), Some(room)) = (state.upgrade(), room.upgrade()) else {
+            return;
+        };
+        // Same map-entry discipline as admission/cleanup. No guard crosses await.
+        if let dashmap::mapref::entry::Entry::Occupied(entry) =
+            state.rooms.entry(room.room_id.clone())
+        {
+            let changed = Arc::ptr_eq(entry.get(), &room) && {
+                room.access.write().succeed_absent_admin(generation)
+            };
+            if changed {
+                crate::admission::publish(&room);
+            }
+        };
+    });
 }

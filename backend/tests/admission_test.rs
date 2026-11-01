@@ -37,6 +37,118 @@ fn resume(lease: &PeerLease) -> EnterRequest {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn absent_admin_succeeds_in_admission_order_and_cannot_reclaim() {
+    let state = create_state(None);
+    let owner = admitted(enter(&state, "succession", "owner", request("create")));
+    let recovery = resume(&owner);
+    let first = admitted(enter(&state, "succession", "z-first", request("join")));
+    let second = admitted(enter(&state, "succession", "a-second", request("join")));
+    let second_recovery = resume(&second);
+    drop(owner);
+    tokio::time::advance(std::time::Duration::from_secs(29)).await;
+    assert_eq!(
+        first.room.access.read().policy(&first.room).admin_peer_id,
+        None
+    );
+    tokio::time::advance(std::time::Duration::from_secs(1)).await;
+    tokio::task::yield_now().await;
+    assert!(first.room.access.read().is_admin("z-first"));
+    let returned = admitted(enter(&state, "succession", "returned", recovery));
+    assert!(!returned.room.access.read().is_admin("returned"));
+    // Reconnect preserves the original admission order; an offline candidate is skipped.
+    drop(second);
+    let second = admitted(enter(
+        &state,
+        "succession",
+        "second-rejoined",
+        second_recovery,
+    ));
+    drop(returned);
+    drop(first);
+    tokio::time::advance(std::time::Duration::from_secs(30)).await;
+    tokio::task::yield_now().await;
+    assert!(second.room.access.read().is_admin("second-rejoined"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn admin_recovery_cancels_old_timer_and_empty_room_timer_cannot_affect_reused_code() {
+    let state = create_state(None);
+    let owner = admitted(enter(&state, "recover", "owner", request("create")));
+    let guest = admitted(enter(&state, "recover", "guest", request("join")));
+    let recovery = resume(&owner);
+    drop(owner);
+    tokio::time::advance(std::time::Duration::from_secs(20)).await;
+    let owner = admitted(enter(&state, "recover", "returned", recovery));
+    tokio::time::advance(std::time::Duration::from_secs(15)).await;
+    tokio::task::yield_now().await;
+    assert!(owner.room.access.read().is_admin("returned"));
+    let old_epoch = owner.room.session_id.clone();
+    drop(owner);
+    drop(guest);
+    assert!(state.rooms.is_empty());
+    let next = admitted(enter(&state, "recover", "new-owner", request("create")));
+    assert_ne!(next.room.session_id, old_epoch);
+    tokio::time::advance(std::time::Duration::from_secs(40)).await;
+    tokio::task::yield_now().await;
+    assert!(next.room.access.read().is_admin("new-owner"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn succession_skips_disconnected_members_and_preserves_private_requests_permissions() {
+    let state = create_state(None);
+    let mut req = request("create");
+    req.private = true;
+    let owner = admitted(enter(&state, "private-succession", "owner", req));
+    let mut req = request("join");
+    req.invite = Some(owner.room.access.read().invite.clone());
+    let first = admitted(enter(&state, "private-succession", "first", req.clone()));
+    let second = admitted(enter(&state, "private-succession", "second", req));
+    administer(
+        &owner.room,
+        "owner",
+        AdminAction::Permissions {
+            peer_id: "second".into(),
+            session_id: second.peer.session_id.clone(),
+            talk: Some(false),
+            chat: Some(false),
+        },
+    )
+    .unwrap();
+    let mut req = request("join");
+    req.request_access = true;
+    let (pending_id, mut pending) = match enter(&state, "private-succession", "waiting", req) {
+        Err(Rejection::Pending {
+            request_id,
+            receiver,
+        }) => (request_id, receiver),
+        _ => panic!("expected pending"),
+    };
+    drop(first);
+    drop(owner);
+    tokio::time::advance(std::time::Duration::from_secs(30)).await;
+    tokio::task::yield_now().await;
+    assert!(second.room.access.read().is_admin("second"));
+    let policy = second.room.access.read().policy(&second.room);
+    assert!(policy.private);
+    assert!(!policy.members[0].talk);
+    assert!(!policy.members[0].chat);
+    assert!(matches!(
+        pending.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    ));
+    administer(
+        &second.room,
+        "second",
+        AdminAction::Decide {
+            request_id: pending_id,
+            approve: true,
+        },
+    )
+    .unwrap();
+    assert!(pending.await.unwrap().is_ok());
+}
+
 #[test]
 fn concurrent_create_has_exactly_one_creator_and_empty_code_is_reusable() {
     let state = create_state(None);
