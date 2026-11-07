@@ -7,7 +7,12 @@ pub mod runtime;
 pub mod state;
 pub mod ws_handler;
 
-use axum::{routing::get, Router};
+use axum::{
+    extract::{DefaultBodyLimit, Path, State},
+    http::StatusCode,
+    routing::{get, post},
+    Json, Router,
+};
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
@@ -43,10 +48,30 @@ pub fn create_router(state: SharedState) -> Router {
         )
         .route("/ws/{room_id}", get(ws_handler::ws_handler))
         .route(
+            "/api/rooms/{room_id}/leave",
+            post(room_departure).layer(DefaultBodyLimit::max(1024)),
+        )
+        .route(
             "/api/gdrive/stream/{file_id}",
             get(gdrive_proxy::gdrive_stream_handler),
         )
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
+}
+
+async fn room_departure(
+    State(state): State<SharedState>,
+    Path(room_id): Path<String>,
+    Json(departure): Json<protocol::RoomDeparture>,
+) -> StatusCode {
+    state::leave_room(
+        &state,
+        &room_id,
+        &departure.room_session_id,
+        &departure.session_id,
+        &departure.resume_token,
+    );
+    // Do not expose whether a room, session or capability exists.
+    StatusCode::NO_CONTENT
 }

@@ -198,6 +198,9 @@ impl PeerLease {
             room.peers.insert(peer_id.clone(), peer.clone());
             {
                 let mut access = room.access.write();
+                if let Some(identity) = access.identities.get_mut(&resume_token) {
+                    identity.last_session_id.clone_from(&peer.session_id);
+                }
                 access
                     .connected
                     .insert(peer_id.clone(), resume_token.clone());
@@ -262,46 +265,120 @@ impl Drop for PeerLease {
             if !matches_session {
                 return;
             }
-            room.peer_senders.remove(&self.peer.peer_id);
-            room.peers.remove(&self.peer.peer_id);
-            let admin_recovery = {
-                let mut access = room.access.write();
-                access.connected.remove(&self.peer.peer_id);
-                if self.fixture {
-                    access.identities.remove(&self.resume_token);
-                }
-                access.revision += 1;
-                if access.admin == self.resume_token && !room.peers.is_empty() {
-                    Some(access.begin_admin_recovery())
-                } else {
-                    None
-                }
-            };
-            if room.peers.is_empty() {
-                for (_, pending) in room.access.write().pending.drain() {
-                    let _ = pending.reply.send(Err("Room closed".into()));
-                }
+            if remove_peer(
+                &self.state,
+                room,
+                &self.peer.peer_id,
+                &self.resume_token,
+                self.fixture,
+                false,
+            ) {
                 entry.remove();
-            } else {
-                if *room.host_peer_id.read() == self.peer.peer_id {
-                    *room.host_peer_id.write() = room
-                        .peers
-                        .iter()
-                        .map(|peer| peer.key().clone())
-                        .min()
-                        .unwrap_or_default();
-                }
-                let _ = room.tx.send(ServerMessage::PeerLeft {
-                    peer_id: self.peer.peer_id.clone(),
-                    host_peer_id: room.host_peer_id.read().clone(),
-                });
-                crate::admission::publish(room);
-                if let Some((generation, deadline)) = admin_recovery {
-                    schedule_admin_succession(&self.state, room, generation, deadline);
-                }
             }
         }
     }
+}
+
+/// End only the membership proved by this room epoch, resume secret and latest session.
+pub(crate) fn leave_room(
+    state: &SharedState,
+    room_id: &str,
+    room_session_id: &str,
+    session_id: &str,
+    resume_token: &str,
+) {
+    let dashmap::mapref::entry::Entry::Occupied(entry) = state.rooms.entry(room_id.into()) else {
+        return;
+    };
+    let room = entry.get();
+    if room.session_id != room_session_id || session_id.is_empty() {
+        return;
+    }
+    let (peer_id, promoted) = {
+        let mut access = room.access.write();
+        let Some(identity) = access.identities.get_mut(resume_token) else {
+            return;
+        };
+        if identity.kicked || identity.last_session_id != session_id {
+            return;
+        }
+        // Keep the tombstone so an intentional leave does not bypass the bounded identity limit.
+        identity.kicked = true;
+        let peer_id = access
+            .connected
+            .iter()
+            .find(|(_, token)| token.as_str() == resume_token)
+            .map(|(id, _)| id.clone());
+        // The socket may have disconnected before the HTTP request arrived.
+        let promoted = peer_id.is_none() && access.admin == resume_token && access.elect_admin();
+        (peer_id, promoted)
+    };
+    if let Some(peer_id) = peer_id {
+        if remove_peer(state, room, &peer_id, resume_token, false, true) {
+            entry.remove();
+        }
+    } else if promoted {
+        crate::admission::publish(room);
+    }
+}
+
+// Callers hold the room-map entry lock, so admission and both cleanup paths
+// update membership, authority and room lifetime in the same order.
+fn remove_peer(
+    state: &SharedState,
+    room: &Arc<RoomEntry>,
+    peer_id: &str,
+    resume_token: &str,
+    fixture: bool,
+    intentional: bool,
+) -> bool {
+    if let Some((_, sender)) = room.peer_senders.remove(peer_id) {
+        if intentional {
+            sender.disconnect.notify_one();
+        }
+    }
+    room.peers.remove(peer_id);
+    let admin_recovery = {
+        let mut access = room.access.write();
+        access.connected.remove(peer_id);
+        if fixture {
+            access.identities.remove(resume_token);
+        }
+        access.revision += 1;
+        if access.admin == resume_token && !room.peers.is_empty() {
+            if intentional {
+                access.elect_admin();
+                None
+            } else {
+                Some(access.begin_admin_recovery())
+            }
+        } else {
+            None
+        }
+    };
+    if room.peers.is_empty() {
+        for (_, pending) in room.access.write().pending.drain() {
+            let _ = pending.reply.send(Err("Room closed".into()));
+        }
+        return true;
+    }
+    if room.host_peer_id.read().as_str() == peer_id {
+        *room.host_peer_id.write() = room
+            .peers
+            .iter()
+            .map(|peer| peer.key().clone())
+            .min()
+            .unwrap_or_default();
+    }
+    let _ = room.tx.send(ServerMessage::PeerLeft {
+        peer_id: peer_id.into(),
+        host_peer_id: room.host_peer_id.read().clone(),
+    });
+    crate::admission::publish(room);
+    if let Some((generation, deadline)) = admin_recovery {
+        schedule_admin_succession(state, room, generation, deadline);
+    }
+    false
 }
 
 fn schedule_admin_succession(

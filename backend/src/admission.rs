@@ -47,6 +47,7 @@ pub struct PendingInfo {
 }
 pub struct Identity {
     pub admitted_order: u64,
+    pub last_session_id: String,
     pub talk: bool,
     pub chat: bool,
     pub kicked: bool,
@@ -176,6 +177,7 @@ impl Access {
             token.clone(),
             Identity {
                 admitted_order: self.next_order,
+                last_session_id: String::new(),
                 talk: true,
                 chat: true,
                 kicked: false,
@@ -206,6 +208,10 @@ impl Access {
         {
             return false;
         }
+        self.elect_admin()
+    }
+
+    pub(crate) fn elect_admin(&mut self) -> bool {
         let successor = self
             .connected
             .iter()

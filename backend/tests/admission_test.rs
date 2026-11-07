@@ -37,6 +37,99 @@ fn resume(lease: &PeerLease) -> EnterRequest {
     }
 }
 
+#[tokio::test]
+async fn intentional_leave_returns_admin_to_desktop_even_if_the_socket_closed_first() {
+    let state = create_state(None);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let router = backend::create_router(state.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let client = reqwest::Client::new();
+    let departure = |lease: &PeerLease| {
+        serde_json::json!({
+            "room_session_id": lease.room.session_id,
+            "session_id": lease.peer.session_id,
+            "resume_token": lease.resume_token,
+        })
+    };
+
+    for socket_closed_first in [false, true] {
+        let desktop = admitted(enter(&state, "handover", "desktop", request("create")));
+        let mobile = admitted(enter(&state, "handover", "mobile", request("join")));
+        administer(
+            &desktop.room,
+            "desktop",
+            AdminAction::Transfer {
+                peer_id: "mobile".into(),
+                session_id: mobile.peer.session_id.clone(),
+            },
+        )
+        .unwrap();
+        let resume_mobile = resume(&mobile);
+        let mut mobile = Some(mobile);
+        let url = format!("http://{address}/api/rooms/handover/leave");
+        let original = departure(mobile.as_ref().unwrap());
+        let post = |body: serde_json::Value| {
+            client
+                .post(&url)
+                .header("content-type", "application/json")
+                .body(body.to_string())
+                .send()
+        };
+
+        let mut forged = original.clone();
+        forged["resume_token"] = "invalid".into();
+        assert_eq!(post(forged).await.unwrap().status(), 204);
+        assert!(desktop.room.access.read().is_admin("mobile"));
+
+        drop(mobile.take());
+        assert_eq!(
+            desktop
+                .room
+                .access
+                .read()
+                .policy(&desktop.room)
+                .admin_peer_id,
+            None
+        );
+        mobile = Some(admitted(enter(
+            &state,
+            "handover",
+            "mobile-reconnected",
+            resume_mobile.clone(),
+        )));
+        assert_eq!(post(original).await.unwrap().status(), 204);
+        assert!(desktop.room.access.read().is_admin("mobile-reconnected"));
+
+        let payload = departure(mobile.as_ref().unwrap());
+        if socket_closed_first {
+            drop(mobile.take());
+            assert_eq!(
+                desktop
+                    .room
+                    .access
+                    .read()
+                    .policy(&desktop.room)
+                    .admin_peer_id,
+                None
+            );
+        }
+        assert_eq!(post(payload.clone()).await.unwrap().status(), 204);
+        assert!(desktop.room.access.read().is_admin("desktop"));
+        assert_eq!(desktop.room.peers.len(), 1);
+        assert_eq!(post(payload).await.unwrap().status(), 204);
+        denied(
+            enter(&state, "handover", "mobile-again", resume_mobile),
+            "removed",
+        );
+        assert_eq!(post(departure(&desktop)).await.unwrap().status(), 204);
+        let replacement = admitted(enter(&state, "handover", "new-owner", request("create")));
+        assert_ne!(replacement.room.session_id, desktop.room.session_id);
+        assert!(replacement.room.access.read().is_admin("new-owner"));
+    }
+    server.abort();
+}
+
 #[tokio::test(start_paused = true)]
 async fn absent_admin_succeeds_in_admission_order_and_cannot_reclaim() {
     let state = create_state(None);

@@ -153,3 +153,9 @@ pub enum ServerMessage {
 fn drive_default() -> bool {
     true
 }
+#[derive(serde::Deserialize)]
+pub struct RoomDeparture {
+    pub room_session_id: String,
+    pub session_id: String,
+    pub resume_token: String,
+}
