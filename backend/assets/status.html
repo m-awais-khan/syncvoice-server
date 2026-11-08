@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>SyncVoice server status</title>
+  <link rel="icon" href="/status/logo.png" type="image/png">
+  <style>
+    @font-face {
+      font-family: Onest;
+      src: url('/status/onest.woff2') format('woff2');
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #09090b;
+      color: #f5f2eb;
+      font-family: Onest, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+    ::selection { background: #f59e0b; color: #171108; }
+    main { width: min(100% - 40px, 640px); margin: 0 auto; padding: 48px 0; }
+    header { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 650; }
+    header img { width: 36px; height: 36px; object-fit: contain; }
+    h1 { margin: 48px 0 12px; font-size: clamp(30px, 6vw, 42px); line-height: 1.15; letter-spacing: -.03em; font-weight: 550; }
+    h2 { margin: 0; font-size: 21px; line-height: 1.4; font-weight: 600; }
+    p { margin: 12px 0 0; }
+    .intro, .help { color: #b2afa8; font-size: 15px; }
+    .result { margin: 32px 0 24px; padding: 24px 0; border-block: 1px solid #303138; }
+    .result-heading { display: flex; align-items: center; gap: 12px; }
+    .indicator { flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; background: #f59e0b; }
+    [data-state="online"] .indicator { background: #34d399; }
+    [data-state="unavailable"] .indicator { background: #fb7185; }
+    #status-description { color: #b2afa8; font-size: 15px; }
+    dl { margin: 24px 0; font-size: 14px; }
+    dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 10px 0; }
+    dt { color: #b2afa8; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; }
+    button {
+      min-height: 48px;
+      padding: 10px 20px;
+      border: 0;
+      border-radius: 8px;
+      background: #f59e0b;
+      color: #171108;
+      font: 600 15px Onest, "Segoe UI", sans-serif;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #ffb83e; }
+    button:disabled { background: #5b491f; color: #e4d7bc; cursor: wait; }
+    button:focus-visible, a:focus-visible { outline: 2px solid #f59e0b; outline-offset: 4px; }
+    a { color: #f5f2eb; text-underline-offset: 4px; }
+    a:hover { color: #ffb83e; }
+    .help { margin-top: 28px; }
+    .help p + p { margin-top: 16px; }
+    noscript { display: block; margin-top: 20px; color: #f9d59a; }
+    @media (max-width: 480px) {
+      main { padding-top: 28px; }
+      h1 { margin-top: 36px; }
+    }
+  </style>
+  <script src="/status/check.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><img src="/status/logo.png" alt="" width="36" height="36"><span>SyncVoice</span></header>
+    <h1>Server connection</h1>
+    <p class="intro">Check whether this browser can reach the server used by the app.</p>
+    <section class="result" data-state="checking" aria-labelledby="status-title">
+      <div role="status" aria-live="polite" aria-atomic="true">
+        <div class="result-heading">
+          <span class="indicator" aria-hidden="true"></span>
+          <h2 id="status-title">Checking the server…</h2>
+        </div>
+        <p id="status-description">This page reached SyncVoice. Checking the app’s connection endpoint.</p>
+      </div>
+      <dl>
+        <div><dt>Last checked</dt><dd id="last-checked">Waiting for response</dd></div>
+        <div><dt>Browser request time</dt><dd id="request-time">—</dd></div>
+      </dl>
+      <button id="check-again" type="button" disabled>Checking…</button>
+      <noscript>The server served this page. Enable JavaScript for the additional connection check, or <a href="/">reload the page</a> to check that it still responds.</noscript>
+    </section>
+    <div class="help">
+      <p>If the check succeeds but SyncVoice still cannot connect, share the app’s error. App connections, room entry and voice may need separate checks.</p>
+      <p>If this page does not load, the cause could be the hosting service, routing or your connection. The page alone cannot identify which one failed.</p>
+    </div>
+  </main>
+</body>
+</html>

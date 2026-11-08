@@ -1,5 +1,23 @@
 # Render free deployment
 
+## Public server status page (2026-11-08)
+
+The root URL serves the SyncVoice status page. It checks `/api/runtime`
+on load and on Check again, showing a successful identity check, the
+check time and browser request duration. HTML and JavaScript use no-store.
+The original logo and licensed Onest font are bundled in `backend/assets`.
+The page makes no periodic keep-alive requests.
+
+A successful result establishes that this browser reached the connection
+endpoint at that time. App admission, WebSocket signaling and voice require
+their own checks. Failure to load the page can arise from hosting, routing
+or the user's connection. Earlier root-404 results below are historical.
+
+Backend tests (35), Clippy and formatting pass. Headless Edge checks pass
+at desktop and mobile widths, including failed-check states and recovery.
+Public publication and deployment evidence is recorded in
+`docs/PRE_RELEASE_TESTING.md` and `test-artifacts/pre-release/status-page/`.
+
 Updated2026-10-25, Asia/Karachi. The user has a Render account and switched back
 to Render because Northflank requires a payment card. Free hosting only remains
 the constraint. **Public broker transport verified:**

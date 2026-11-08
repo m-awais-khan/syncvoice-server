@@ -5,6 +5,7 @@ pub mod protocol;
 pub mod rtc;
 pub mod runtime;
 pub mod state;
+mod status_page;
 pub mod ws_handler;
 
 use axum::{
@@ -35,6 +36,10 @@ pub fn create_router(state: SharedState) -> Router {
         ]);
 
     Router::new()
+        .route("/", get(status_page::page))
+        .route("/status/check.js", get(status_page::script))
+        .route("/status/logo.png", get(status_page::logo))
+        .route("/status/onest.woff2", get(status_page::font))
         .route(
             "/api/runtime",
             get(

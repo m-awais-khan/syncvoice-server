@@ -1,6 +1,37 @@
 use backend::{embedded::EmbeddedBroker, runtime::BrokerConfig};
 
 #[tokio::test]
+async fn public_status_page_and_bundled_assets_do_not_cache_a_health_result() {
+    let broker = EmbeddedBroker::start_with(BrokerConfig::default())
+        .await
+        .unwrap();
+    let client = reqwest::Client::new();
+    for (path, content_type) in [
+        ("/", "text/html"),
+        ("/status/check.js", "text/javascript"),
+        ("/status/logo.png", "image/png"),
+        ("/status/onest.woff2", "font/woff2"),
+    ] {
+        let response = client
+            .get(format!("{}{path}", broker.endpoint().http_url))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 200);
+        assert!(response.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with(content_type));
+        if path == "/" || path.ends_with(".js") {
+            assert_eq!(response.headers()["cache-control"], "no-store");
+            assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+        }
+        assert!(!response.bytes().await.unwrap().is_empty());
+    }
+    broker.shutdown().await;
+}
+
+#[tokio::test]
 async fn occupied_preference_falls_back_and_identity_is_owned_and_not_cached() {
     let unrelated = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let occupied = unrelated.local_addr().unwrap();

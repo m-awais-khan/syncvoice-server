@@ -1,5 +1,11 @@
 # Shared internet server — free-hosting preparation
 
+2026-11-08 status-page update. The root URL now has a browser diagnostic
+page that checks the runtime endpoint and offers Check again. The root-404
+observations below describe the earlier backend. See the current deployment
+notes in `docs/RENDER_DEPLOYMENT.md` and verification in
+`docs/PRE_RELEASE_TESTING.md`.
+
 Updated2026-10-21, Asia/Karachi. Requested after Phase4 manual testing. **Not deployed; cross-network voice and synchronization are not accepted yet.** Phase5 controls remain unstarted. Drive is deferred while local playback is stabilized.
 
 ## What changes
