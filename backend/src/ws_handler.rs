@@ -199,6 +199,7 @@ async fn handle_socket(
         } else {
             None
         },
+        broker_heartbeat: true,
     };
     if !send_json(&mut sink, &welcome).await {
         return;
@@ -250,8 +251,15 @@ async fn handle_socket(
                                 if messages_in_window > 200 { break; }
                                 if let Ok(message) = serde_json::from_str::<ClientMessage>(&text) {
                                     if !lease.room.peers.get(&lease.peer.peer_id).is_some_and(|p|p.session_id==lease.peer.session_id) {break;}
-                                    if !lease.state.drive_enabled && matches!(&message, ClientMessage::SetMediaSource { source_mode, .. } if source_mode != "local") { continue; }
-                                    handle_client_message(message, &lease.peer.peer_id, &lease.peer.session_id, &lease.room);
+                                    match message {
+                                        ClientMessage::BrokerPing { ping_id } => {
+                                            if !send_json(&mut sink, &ServerMessage::BrokerPong { ping_id }).await { break; }
+                                        }
+                                        message => {
+                                            if !lease.state.drive_enabled && matches!(&message, ClientMessage::SetMediaSource { source_mode, .. } if source_mode != "local") { continue; }
+                                            handle_client_message(message, &lease.peer.peer_id, &lease.peer.session_id, &lease.room);
+                                        }
+                                    }
                                 }
                             }
                             Message::Ping(data) => { if !send(&mut sink, Message::Pong(data)).await { break; } }
@@ -323,6 +331,7 @@ fn send_to(room: &RoomEntry, target: &str, message: ServerMessage) {
 
 fn handle_client_message(message: ClientMessage, sender: &str, session: &str, room: &RoomEntry) {
     match message {
+        ClientMessage::BrokerPing { .. } => {}
         ClientMessage::RoomAdmin { command } => {
             if let Err(message) = crate::admission::administer(room, sender, command) {
                 send_to(

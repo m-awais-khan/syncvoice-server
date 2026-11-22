@@ -38,6 +38,9 @@ pub enum ClientMessage {
         #[serde(flatten)]
         entry: crate::admission::EnterRequest,
     },
+    BrokerPing {
+        ping_id: u32,
+    },
     RoomAdmin {
         command: crate::admission::AdminAction,
     },
@@ -75,6 +78,9 @@ pub enum ClientMessage {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ServerMessage {
+    BrokerPong {
+        ping_id: u32,
+    },
     RoomAdminState {
         policy: crate::admission::Policy,
         invite: String,
@@ -110,6 +116,8 @@ pub enum ServerMessage {
         resume_token: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         invite: Option<String>,
+        #[serde(default)]
+        broker_heartbeat: bool,
     },
     PeerJoined {
         peer: PeerInfo,
