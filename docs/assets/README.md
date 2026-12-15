@@ -1,48 +1,25 @@
-# Bundled welcome assets
+# Bundled Assets & Provenance
 
-## ART-001 movie/anime scenes (2026-11-01)
+All UI artwork and fonts are bundled locally inside the application — SyncVoice makes no runtime requests to external font or image CDNs.
 
-The user retained the welcome layout but rejected the riverside artwork as
-unrelated to the product, requesting3–4 rotating movie/anime images. Three
-original illustrations were created with the built-in image_gen tool, without
-references, existing franchise characters or third-party artwork:
+## Welcome Illustrations
 
-| Shipping asset | Exact prompt |1200x800 WebP bytes|
+Three original 1200×800 WebP scenes are bundled under `frontend/src/assets/`:
+
+| Asset | Prompt Record | Size (bytes) |
 | --- | --- | ---: |
-|welcome-movie-night.webp|welcome-scene-3.prompt.txt|111724|
-|welcome-space-adventure.webp|welcome-scene-1.prompt.txt|127478|
-|welcome-rooftop-cinema.webp|welcome-scene-2.prompt.txt|128050|
+| `welcome-movie-night.webp` | `welcome-scene-3.prompt.txt` | 111,724 |
+| `welcome-space-adventure.webp` | `welcome-scene-1.prompt.txt` | 127,478 |
+| `welcome-rooftop-cinema.webp` | `welcome-scene-2.prompt.txt` | 128,050 |
 
-Sources are1536x1024 PNGs in the local Codex generated_images folder. Shipping
-copies are encoded with ffmpeg/libwebp quality76, total367252bytes. Each WebP
-has an exact-prompt provenance sidecar. Artwork is illustrative, not a claim
-that SyncVoice provides a movie catalog or streams these fictional films.
+Each image has a matching `.webp.json` metadata sidecar and prompt record in this folder. These scenes are illustrative cinema artwork bundled for the welcome screen.
 
-Rotation starts with Movie night, then Space adventure and Rooftop cinema.
-Images are bundled and no remote request is needed. See PRE_RELEASE_TESTING.md
-for behavior and actual verification. This records creation/origin, not a claim
-of exclusive copyright.
+## Onest Typeface
 
-## Historical Phase6 riverside illustration
+- **Bundled file:** `frontend/public/fonts/Onest-Variable-Latin.woff2` (and `backend/assets/onest-latin.woff2` for the broker status page)
+- **License:** SIL Open Font License 1.1 — full license text in [ONEST-OFL.txt](ONEST-OFL.txt)
+- **Source & checksum:** Recorded in [onest-source.json](onest-source.json)
 
-`frontend/src/assets/welcome-riverside.webp` is an original AI-generated image
-created for this project using the built-in image_gen tool on2026-11-01. No
-reference images, existing characters, third-party artwork or franchise imagery
-were supplied. The exact generation instruction is in welcome-riverside.prompt.txt.
-The generated1536x1024 PNG remains in the local Codex generated_images folder;
-the former shipping image was an opaque1200x800 WebP, encoded by ffmpeg at
-quality76. ART-001 removes that image/sidecar from shipping assets; this prompt
-record remains as historical provenance for the Phase6 baseline.
+## Application Icon
 
-## Onest typeface
-
-The variable Latin WOFF2 is bundled under frontend/public/fonts/. Its official
-Google Fonts source, byte size and checksum are in onest-source.json. The
-complete SIL Open Font License is in ONEST-OFL.txt. Other scripts use the
-platform's fallback font. No runtime Google Fonts request is made by the app.
-
-## Existing logo
-
-The existing frontend/src/assets/syncvoice-logo.png is retained from the
-user-approved SyncVoice branding. Its pixels and placement as the app mark
-are preserved. No new third-party logo was sourced.
+The SyncVoice icon (`frontend/src/assets/syncvoice-logo.png`, derived desktop/Android icons under `frontend/src-tauri/icons/`, and status page icon in `backend/assets/syncvoice-logo.png`) is bundled locally with the repository.

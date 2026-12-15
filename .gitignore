@@ -1,3 +1,4 @@
+# Local toolchains, dependencies, and build outputs
 .tools/
 frontend/node_modules/
 frontend/dist/
@@ -7,12 +8,15 @@ frontend/src-tauri/gen/android/.gradle/
 frontend/src-tauri/gen/android/**/build/
 frontend/src-tauri/gen/android/local.properties
 frontend/src-tauri/gen/android/app/src/main/jniLibs/
+
+# Release packages, test artifacts, and temporary files
 release-artifacts/
 test-artifacts/
 experiments/
-.codex/
-.cursor/
-.gemini/
+frontend/test-results*.json
+*.log
+
+# Secrets, environment files, and Android release signing keys
 .env
 .env.*
 !.env.runtime.example
@@ -21,4 +25,41 @@ experiments/
 *.jks
 *.keystore
 keystore.properties
-*.log
+
+# Local editor/agent tooling and internal development logs
+.codex/
+.cursor/
+.gemini/
+.impeccable/
+AGENTS.md
+PROJECT_PLAN.md
+PRODUCT.md
+DESIGN.md
+deploy/
+SyncVoice.cmd
+SyncVoice-LAN.cmd
+SyncVoice-Test.cmd
+docs/*_REVIEW.md
+docs/*_VALIDATION.md
+docs/PRE_RELEASE_TESTING.md
+docs/PHASE_6_DIRECTION.md
+docs/PUBLIC_SERVER.md
+docs/RENDER_DEPLOYMENT.md
+docs/RENDER_SUPPORT_INCIDENT.txt
+docs/RUNTIME.md
+docs/BRANDING.md
+docs/assets/welcome-riverside.prompt.txt
+scripts/verify-*.mjs
+scripts/check-*.mjs
+scripts/sample-*.mjs
+scripts/chat-reaction-fixtures.mjs
+scripts/cdp-client.mjs
+scripts/capture-native-window.ps1
+scripts/android-live-action.mjs
+scripts/record-android-device.mjs
+scripts/audit-android-usb.ps1
+scripts/generate-media-fixtures.mjs
+scripts/start-windows-restore-test.mjs
+scripts/turn-evidence.mjs
+scripts/package-server.mjs
+scripts/tests/

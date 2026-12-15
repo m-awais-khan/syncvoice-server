@@ -1,7 +1,0 @@
-**/target/
-.env
-.env.*
-!*.env.example
-*.log
-.tools/
-test-artifacts/

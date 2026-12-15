@@ -1,50 +1,114 @@
-# SyncVoice
+<p align="center">
+  <img src="frontend/src/assets/syncvoice-logo.png" alt="SyncVoice logo" width="96" />
+</p>
 
-Synchronized local video watch party application for **Windows** and **Android**, built with **Tauri v2**, **SolidJS**, **TypeScript**, **Rust/Axum**, **WebRTC**, and embedded **libmpv**.
+<h1 align="center">SyncVoice</h1>
 
-Each participant plays their own local copy of the video file — SyncVoice coordinates playback (Play/Pause/Seek, drift correction, audio/subtitle tracks), real-time voice (Push-to-Talk), and ephemeral room chat without accounts, databases, uploads, or server-side video transcoding.
+<p align="center">
+  Watch local movies and anime together with friends — synced playback, push-to-talk voice, and room chat, with no accounts, no uploads, and no screen-share compression.
+</p>
+
+<p align="center">
+  <a href="https://github.com/m-awais-khan/syncvoice-server/releases/latest"><strong>Download Latest Release</strong></a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#keyboard-shortcuts">Shortcuts</a> ·
+  <a href="#build-from-source">Build from Source</a> ·
+  <a href="docs/SELF_HOSTING.md">Self-Hosting</a>
+</p>
+
+---
+
+## What is SyncVoice?
+
+Instead of streaming your screen over Discord or uploading huge video files to a server, everyone in a SyncVoice room opens **their own local copy** of the same video. SyncVoice keeps playback in sync across everyone's devices and gives you built-in voice and chat right inside the player.
+
+- **Native local playback** powered by embedded **libmpv** — handles MKV/MP4, multi-track audio, and styled ASS/SRT subtitles directly at full original quality.
+- **No accounts or database** — rooms live strictly in server memory and disappear automatically when the last person leaves.
+- **Push-to-talk voice** over WebRTC (with TURN relay fallback across strict networks) — starting to talk automatically pauses the room so nobody misses dialogue, and resuming playback closes open mics.
+- **In-room chat** — compact side chat with emoji, quoted replies, reactions, unread badge, and clickable video timestamps (`Ctrl+Enter`).
+- **Room controls & privacy** — create public rooms or private rooms with invitation links, admin approval queues, per-member Talk/Chat permissions, kick, and admin handover.
+
+Built with **Tauri v2**, **SolidJS**, **TypeScript**, **Rust (Axum)**, **WebRTC**, and **libmpv**.
+
+---
 
 ## Download
 
-Get the latest free builds from **[GitHub Releases](https://github.com/m-awais-khan/syncvoice-server/releases/latest)**:
+Grab the latest free build from **[GitHub Releases](https://github.com/m-awais-khan/syncvoice-server/releases/latest)**:
 
-- **Windows Installer (`SyncVoice_0.1.0_x64-setup.exe`)** — Per-user NSIS installer with bundled `libmpv-2.dll` (no Administrator prompt required).
-- **Windows Portable (`SyncVoice_0.1.0_x64-portable.zip`)** — Extract the full folder and run `SyncVoice.exe`.
-- **Android APK** — Planned in an upcoming release.
+| Platform | Package | Notes |
+| --- | --- | --- |
+| **Windows (x64)** | `SyncVoice_0.1.0_x64-setup.exe` | **Recommended.** Per-user installer (no admin prompt required). Bundles `libmpv-2.dll`. |
+| **Windows (x64)** | `SyncVoice_0.1.0_x64-portable.zip` | Extract the full folder and run `SyncVoice.exe` (keep `libmpv-2.dll` beside it). |
+| **Android (ARM64)** | *Coming soon* | Direct signed `.apk` will be published on GitHub Releases (no Google Play needed). |
 
-> **Windows SmartScreen note:** Free community builds are unsigned. If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. You can verify downloads against `SHA256SUMS.txt` using `certutil -hashfile <file> SHA256`.
+> **Windows SmartScreen notice:** Because free releases aren't code-signed with a paid certificate, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** to proceed. You can also verify your download against `SHA256SUMS.txt`:
+>
+> ```powershell
+> certutil -hashfile SyncVoice_0.1.0_x64-setup.exe SHA256
+> ```
 
-## Key Features
+---
 
-- **Direct local playback:** Embedded `libmpv` handles MKV/MP4, multiple audio tracks, and styled ASS/SRT subtitles locally.
-- **Account-free ephemeral rooms:** Create or join public rooms, or private rooms with invitation links and admin approval. Room state lives strictly in server memory and clears when the last participant leaves.
-- **Voice & Chat:** Direct-first WebRTC voice with ExpressTURN fallback, Push-to-Talk (`T`) with automatic pause-while-talking, and in-room messenger chat with replies, reactions, and clickable timestamps.
-- **Moderation & Handover:** Room creators can approve/decline requests, toggle Talk/Chat permissions, kick members, rotate invites, and transfer admin ownership.
+## Quick Start
 
-## Hosting & Server Setup (Render Free)
+1. **Open SyncVoice** and choose **Create Room** (pick any room code and a nickname).
+   - Want a private watch party? Toggle **Private room** and share the invite link from the Participants panel, or approve join requests manually.
+2. **Friends join** by clicking **Join Room** with the same room code (or pasting your invite link).
+3. **Pick your local video** on each device. SyncVoice checks a fast sampled file fingerprint so you can quickly spot if someone picked the wrong episode or version.
+4. **Watch together** — play, pause, seek, pick audio/subtitle tracks, chat, or hold **`T`** to talk.
 
-The default installed apps connect automatically to the shared public Rust/Axum signaling broker (`config/connection.json`). The `backend/` directory is deployed directly on Render Free:
+> **Note on the default public server:** SyncVoice connects automatically to a free hosted signaling server so you don't need to configure anything. If nobody has used the server for ~15 minutes, it sleeps and takes about a minute to wake up — the app will show a countdown and retry automatically until it's ready.
 
-- **Root Directory:** `backend`
-- **Build Command:** `cargo build --release --locked`
-- **Start Command:** `./target/release/backend`
-- **Health Check Path:** `/api/runtime`
+---
 
-Environment variables:
+## Keyboard Shortcuts
 
-```env
-SYNCVOICE_BROKER_MODE=server
-SYNCVOICE_BROKER_PORT=10000
-SYNCVOICE_ICE_POLICY=all
-RUST_LOG=info,tower_http=warn
-RUSTUP_TOOLCHAIN=1.99.1
+All shortcuts can be customized inside **Settings (`Ctrl+,`)** or searched from the **Command Palette (`Ctrl+K`)**.
+
+| Action | Default Shortcut |
+| --- | --- |
+| Play / Pause | `Space` or `K` |
+| Seek ±5 seconds | `←` / `→` |
+| Seek ±10 seconds | `J` / `L` |
+| Jump to 0%–90% | `0` – `9` |
+| Volume up / down | `↑` / `↓` |
+| Mute video | `M` |
+| Push to Talk | Hold `T` |
+| Toggle microphone | `Shift+M` |
+| Fullscreen | `F` |
+| Toggle / cycle subtitles | `C` / `V` |
+| Cycle audio track | `B` |
+| Adjust subtitle delay (±0.1s) | `[` / `]` |
+| Open video / external subtitle | `Ctrl+O` / `Ctrl+Shift+O` |
+| Open / toggle chat | `Enter` / `Ctrl+Shift+M` |
+| Insert current timestamp in chat | `Ctrl+Enter` |
+| Copy room code | `Ctrl+Shift+C` |
+| Command palette / Settings / Help | `Ctrl+K` / `Ctrl+,` / `?` |
+
+---
+
+## Project Structure
+
+```text
+├── backend/       # Rust/Axum signaling & room-admission broker (in-memory, zero database)
+├── frontend/      # SolidJS + TypeScript UI and Tauri v2 desktop/Android native shell (src-tauri/)
+├── config/        # Default public broker URL (connection.json)
+├── scripts/       # Dev launcher, libmpv/toolchain helpers, and Windows release packager
+└── docs/          # Self-hosting and release distribution guides
 ```
 
-Configure optional TURN relay credentials via `SYNCVOICE_ICE_SERVERS_JSON` in runtime secrets (never commit credentials to the repository). See [docs/RENDER_DEPLOYMENT.md](docs/RENDER_DEPLOYMENT.md) and [docs/RUNTIME.md](docs/RUNTIME.md) for full details.
+---
 
-## Building From Source
+## Build from Source
 
-### Backend checks
+### Prerequisites
+
+- **Rust** toolchain (`rust-toolchain.toml`, with MSVC build tools on Windows)
+- **Node.js** 20+ and **npm**
+- **WebView2** (pre-installed on Windows 10/11)
+
+### 1. Run backend tests
 
 ```powershell
 cd backend
@@ -53,19 +117,47 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo fmt --check
 ```
 
-### Frontend & Windows release build
+### 2. Prepare `libmpv` and install frontend dependencies
 
 ```powershell
+# From the repository root
 node scripts/prepare-libmpv.mjs windows
+
 cd frontend
 npm install
-npm run test
+npm test
 npm run typecheck
+```
+
+### 3. Run in development mode
+
+```powershell
+# From the repository root (starts coordinated Vite + Tauri desktop app)
+node scripts/start.mjs windows
+
+# Or start a local LAN session so devices on your Wi-Fi can connect directly
+node scripts/start.mjs app --mode=lan --host=<YOUR_LAN_IP>
+```
+
+### 4. Build the Windows installer & portable ZIP
+
+```powershell
+cd frontend
 npm run release:windows
 ```
 
-Release packaging and free distribution steps (including future Android APK signing) are documented in [docs/RELEASE_DISTRIBUTION.md](docs/RELEASE_DISTRIBUTION.md).
+Packaged outputs (`SyncVoice_<version>_x64-setup.exe`, `SyncVoice_<version>_x64-portable.zip`, and `SHA256SUMS.txt`) are written to `release-artifacts/windows/v<version>/`. See [docs/RELEASE_DISTRIBUTION.md](docs/RELEASE_DISTRIBUTION.md) for release packaging and upcoming Android APK signing steps.
 
-## Third-Party Notices
+---
 
-Bundled third-party software and asset licenses (`libmpv-2.dll`, Onest font under SIL OFL 1.1, Tauri, SolidJS, JASSUB, Lucide) are recorded in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+## Self-Hosting the Server
+
+Want to run your own private signaling broker (locally, on a VPS, or on Render Free)? The `backend/` crate compiles to a single lightweight Rust binary with no database or disk storage required.
+
+See **[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)** for environment variables, Render Free setup, and optional TURN relay configuration.
+
+---
+
+## Third-Party Licenses & Notices
+
+SyncVoice bundles **libmpv** (mpv / FFmpeg / libass), the **Onest** typeface (SIL Open Font License 1.1), and open-source Rust/JavaScript libraries. Full attribution, checksums, and license details are listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) and [docs/assets/README.md](docs/assets/README.md).
