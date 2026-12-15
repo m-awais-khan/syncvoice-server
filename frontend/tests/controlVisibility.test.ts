@@ -1,0 +1,37 @@
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {ControlVisibility} from '../src/core/controlVisibility.ts';
+let playing=true,blocked=false,visible=true,controller:ControlVisibility;
+beforeEach(()=>{vi.useFakeTimers();playing=true;blocked=false;visible=true;controller=new ControlVisibility(()=>playing,()=>blocked,value=>visible=value);});
+afterEach(()=>{controller.destroy();vi.useRealTimers();});
+it('hides only during idle playing and reveals immediately on interaction',()=>{controller.reveal();vi.advanceTimersByTime(3500);expect(visible).toBe(false);controller.reveal();expect(visible).toBe(true);playing=false;vi.advanceTimersByTime(4000);expect(visible).toBe(true);});
+it('retains controls during a long slider drag and rearms after release',()=>{controller.hold(7);vi.advanceTimersByTime(15000);expect(visible).toBe(true);controller.release(7);vi.advanceTimersByTime(3500);expect(visible).toBe(false);});
+it('never hides focused controls, chat or dialogs and rearms after they close',()=>{controller.reveal();blocked=true;vi.advanceTimersByTime(3500);expect(visible).toBe(true);controller.reveal();vi.advanceTimersByTime(4000);expect(visible).toBe(true);blocked=false;controller.reveal();vi.advanceTimersByTime(3500);expect(visible).toBe(false);});
+it('cancels interrupted pointer holds and removes deadlines on cleanup',()=>{controller.hold(1);controller.cancel();vi.advanceTimersByTime(3500);expect(visible).toBe(false);controller.reveal();controller.destroy();expect(vi.getTimerCount()).toBe(0);});
+it('preserves the native separate controls strip',()=>{controller.destroy();controller=new ControlVisibility(()=>playing,()=>blocked,value=>visible=value,true);controller.reveal();vi.advanceTimersByTime(60000);expect(visible).toBe(true);expect(vi.getTimerCount()).toBe(0);});
+it('lets the stage toggle while paused without revealing on touch-down or release',()=>{
+  playing=false;
+  controller.hide();
+  controller.hold(1,false);
+  controller.release(1);
+  expect(visible).toBe(false);
+  controller.reveal();
+  controller.hold(2,false);
+  controller.hide();
+  expect(visible).toBe(true);
+  controller.release(2);
+  controller.hide();
+  expect(visible).toBe(false);
+});
+it('rearms on playback changes without revealing a hidden bar',()=>{
+  controller.hide();
+  playing=false;
+  controller.refresh();
+  expect(visible).toBe(false);
+  expect(vi.getTimerCount()).toBe(0);
+  playing=true;
+  controller.refresh();
+  expect(visible).toBe(false);
+  controller.reveal();
+  vi.advanceTimersByTime(3500);
+  expect(visible).toBe(false);
+});

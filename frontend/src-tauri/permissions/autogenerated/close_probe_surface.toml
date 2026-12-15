@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-probe-surface"
+description = "Enables the close_probe_surface command without any pre-configured scope."
+commands.allow = ["close_probe_surface"]
+
+[[permission]]
+identifier = "deny-close-probe-surface"
+description = "Denies the close_probe_surface command without any pre-configured scope."
+commands.deny = ["close_probe_surface"]

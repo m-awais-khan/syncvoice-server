@@ -1,0 +1,39 @@
+SyncVoice — Third-Party Software and Asset Notices
+===================================================
+
+SyncVoice bundles the following third-party components and assets.
+
+1. libmpv (mpv / FFmpeg / libass and linked media libraries)
+   - Windows binary: libmpv-2.dll
+   - Upstream prebuilt archive:
+     https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261020/mpv-dev-x86_64-20261020-git-6a262d11f6.7z
+   - Archive SHA-256:
+     d16ea67bcc46d4ee9170f05b322d7184768f216f458bef089c3397a6beaff83e
+   - Upstream source repositories:
+     * mpv: https://github.com/mpv-player/mpv (GPLv2+ / LGPLv2.1+)
+     * FFmpeg: https://git.ffmpeg.org/ffmpeg.git (LGPLv2.1+ / GPLv2+ depending on build configuration)
+     * libass: https://github.com/libass/libass (ISC)
+     * Build scripts: https://github.com/shinchiro/mpv-winbuild-cmake
+   - Note: The shinchiro mpv-winbuild-cmake prebuilt libmpv-2.dll includes
+     GPL-licensed components (GPLv2+/GPLv3+). Redistributing binaries that
+     include this DLL requires preserving the corresponding GPL license terms
+     and source-availability obligations.
+
+2. Onest Typeface
+   - Bundled font file: frontend/public/fonts/Onest-Variable-Latin.woff2
+   - License: SIL Open Font License 1.1 (see docs/assets/ONEST-OFL.txt)
+   - Source record: docs/assets/onest-source.json
+
+3. Application Frameworks and Libraries
+   - Tauri v2 (Apache-2.0 / MIT): https://github.com/tauri-apps/tauri
+   - SolidJS (MIT): https://github.com/solidjs/solid
+   - JASSUB (MIT / libass ISC): https://github.com/ThaUnknown/jassub
+   - Lucide Icons (ISC): https://github.com/lucide-icons/lucide
+   - Axum / Tokio / Rust ecosystem crates: licensed under their respective
+     open-source licenses (predominantly MIT / Apache-2.0).
+
+4. Welcome Illustrations and App Icon
+   - Original bundled welcome scenes (welcome-movie-night.webp,
+     welcome-space-adventure.webp, welcome-rooftop-cinema.webp) and the
+     SyncVoice application icon are bundled locally with provenance documented
+     in docs/assets/README.md.

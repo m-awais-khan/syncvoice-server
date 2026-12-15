@@ -1,0 +1,50 @@
+[package]
+name = "syncvoice"
+version = "0.1.0"
+description = "SyncVoice native watch party application"
+authors = ["SyncVoice contributors"]
+license = ""
+repository = ""
+edition = "2024"
+rust-version = "1.90"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+native-probe = ["tauri/unstable"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.3", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+tauri = { version = "=2.12.4", features = ["protocol-asset", "unstable"] }
+tauri-plugin-dialog = "=2.8.3"
+tauri-plugin-fs = "=2.7.1"
+tokio = { version = "1", features = ["sync", "net", "time"] }
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+libloading = "=0.8.9"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+backend = { path = "../../backend" }
+axum = "0.8"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "=0.21.1"
+
+[profile.dev]
+incremental = false
+
+[profile.test]
+incremental = false
+
+# Upstream Android byte-range fix; see vendor/wry/SYNCVOICE_PATCH.md.
+[patch.crates-io]
+wry = { path = "vendor/wry" }

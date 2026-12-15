@@ -1,0 +1,4 @@
+{
+  "app": { "windows": [{ "label": "main", "title": "SyncVoice", "fullscreen": false }] },
+  "bundle": { "android": { "minSdkVersion": 26, "debugApplicationIdSuffix": ".debug" } }
+}

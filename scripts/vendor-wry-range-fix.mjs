@@ -1,0 +1,25 @@
+// Reproduce the narrow upstream Android fix without changing Cargo's shared cache.
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, basename } from 'node:path';
+import { createHash } from 'node:crypto';
+const source=process.argv[2];
+if(!source)throw new Error('Supply the installed wry-0.57.0 crate directory');
+const target='frontend/src-tauri/vendor/wry';
+if(existsSync(target))throw new Error('Vendor directory already exists; review it in place');
+const file='src/android/kotlin/RustWebViewClient.kt';
+const commit='b6bef4124469d0525f604961c187123ae8a2e469';
+const response=await fetch(`https://raw.githubusercontent.com/tauri-apps/wry/${commit}/${file}`);
+if(!response.ok)throw new Error(`Upstream HTTP ${response.status}`);
+const patched=(await response.text()).replaceAll('\r\n','\n');
+let base=patched.replace('import java.io.InputStream\n','').replace('                wrapPartialContentBody(request, response)\n','');
+const start=base.indexOf('    /**\n     * Before it reads an intercepted stream');
+const end=base.indexOf('    {{class-extension}}',start);
+if(start<0||end<0)throw new Error('Upstream fix structure changed');
+base=base.slice(0,start)+base.slice(end);
+base=base.split('\n}\n\n/**\n * The WebView does not skip')[0]+'\n}\n';
+if(base!==readFileSync(join(source,file),'utf8').replaceAll('\r\n','\n'))throw new Error('Patch changes exceed the reviewed Android range fix');
+cpSync(source,target,{recursive:true,filter:p=>!basename(p).startsWith('.cargo')});
+writeFileSync(join(target,file),patched);
+const sha256=createHash('sha256').update(patched).digest('hex');
+writeFileSync(join(target,'SYNCVOICE_PATCH.md'),`# Wry 0.57.0 Android range patch\n\nBase: crates.io wry 0.57.0, with its original MIT/Apache-2.0 licenses retained.\nOnly RustWebViewClient.kt differs from the crate source.\nUpstream: https://github.com/tauri-apps/wry/pull/1865\nCommit: ${commit}\nPatched file SHA-256: ${sha256}\n\nAndroid WebView otherwise skips an already-sliced 206 body again. This wrapper supplies a virtual skip prefix without allocating file-sized padding. SyncVoice's 2 MiB bounded reads remain unchanged. Remove this local patch when a compatible published Wry release includes the fix and the device range regression passes.\n`);
+console.log({target,commit,sha256});

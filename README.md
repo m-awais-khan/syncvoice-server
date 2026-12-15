@@ -1,17 +1,34 @@
-# SyncVoice server
+# SyncVoice
 
-Backend-only Rust/Axum server for SyncVoice's native Windows and Android clients.
-Each participant opens their own local video. This service carries room state,
-signaling and playback/chat fallback; it does not receive or transcode movies.
-Rooms are ephemeral and removed when the final peer leaves. No database is used.
+Synchronized local video watch party application for **Windows** and **Android**, built with **Tauri v2**, **SolidJS**, **TypeScript**, **Rust/Axum**, **WebRTC**, and embedded **libmpv**.
 
-## Render Free setup — current hosting target
+Each participant plays their own local copy of the video file — SyncVoice coordinates playback (Play/Pause/Seek, drift correction, audio/subtitle tracks), real-time voice (Push-to-Talk), and ephemeral room chat without accounts, databases, uploads, or server-side video transcoding.
 
-The user switched to an existing Render account because Northflank requires a
-payment card. Create a **Free Web Service**, native **Rust**, branch `main`, Root
-Directory `backend`, Build Command `cargo build --release --locked`, Start Command
-`./target/release/backend`, and health check `/api/runtime`. Try Singapore on the
-Free plan, with Frankfurt as the fallback. No database or disk is needed.
+## Download
+
+Get the latest free builds from **[GitHub Releases](https://github.com/m-awais-khan/syncvoice-server/releases/latest)**:
+
+- **Windows Installer (`SyncVoice_0.1.0_x64-setup.exe`)** — Per-user NSIS installer with bundled `libmpv-2.dll` (no Administrator prompt required).
+- **Windows Portable (`SyncVoice_0.1.0_x64-portable.zip`)** — Extract the full folder and run `SyncVoice.exe`.
+- **Android APK** — Planned in an upcoming release.
+
+> **Windows SmartScreen note:** Free community builds are unsigned. If Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. You can verify downloads against `SHA256SUMS.txt` using `certutil -hashfile <file> SHA256`.
+
+## Key Features
+
+- **Direct local playback:** Embedded `libmpv` handles MKV/MP4, multiple audio tracks, and styled ASS/SRT subtitles locally.
+- **Account-free ephemeral rooms:** Create or join public rooms, or private rooms with invitation links and admin approval. Room state lives strictly in server memory and clears when the last participant leaves.
+- **Voice & Chat:** Direct-first WebRTC voice with ExpressTURN fallback, Push-to-Talk (`T`) with automatic pause-while-talking, and in-room messenger chat with replies, reactions, and clickable timestamps.
+- **Moderation & Handover:** Room creators can approve/decline requests, toggle Talk/Chat permissions, kick members, rotate invites, and transfer admin ownership.
+
+## Hosting & Server Setup (Render Free)
+
+The default installed apps connect automatically to the shared public Rust/Axum signaling broker (`config/connection.json`). The `backend/` directory is deployed directly on Render Free:
+
+- **Root Directory:** `backend`
+- **Build Command:** `cargo build --release --locked`
+- **Start Command:** `./target/release/backend`
+- **Health Check Path:** `/api/runtime`
 
 Environment variables:
 
@@ -23,88 +40,32 @@ RUST_LOG=info,tower_http=warn
 RUSTUP_TOOLCHAIN=1.99.1
 ```
 
-Full steps and limits: [Render deployment](docs/RENDER_DEPLOYMENT.md).
-Render Free can sleep after15 idle minutes and take about a minute to wake.
-Do not enable paid resources. Deployment, relay and real-device cross-network
-acceptance remain pending.
+Configure optional TURN relay credentials via `SYNCVOICE_ICE_SERVERS_JSON` in runtime secrets (never commit credentials to the repository). See [docs/RENDER_DEPLOYMENT.md](docs/RENDER_DEPLOYMENT.md) and [docs/RUNTIME.md](docs/RUNTIME.md) for full details.
 
-## Northflank free Sandbox setup — earlier attempt
+## Building From Source
 
-Create one combined build/deployment service on **Northflank Cloud**, in the
-**Europe West / London** free region selected for the initial Pakistan test.
-Choose only a compute allocation included in Developer Sandbox. No GPU, database,
-volume, BYOC cluster or paid upgrade is needed.
+### Backend checks
 
-| Setting | Value |
-| --- | --- |
-| Repository branch | `main` |
-| Build type | Buildpack |
-| Build context | `/backend` |
-| Builder | Paketo Jammy Base |
-| Custom buildpack | `docker.io/paketocommunity/rust` |
-| Build argument | `BP_CARGO_INSTALL_ARGS=--locked` (also the buildpack default) |
-| Runtime process | Generated `backend` process; if a process selector is needed, choose `backend` |
-| Public HTTP port | `10000`, with platform HTTPS and WebSocket support |
-| Health check | HTTP `GET /api/runtime` on port `10000` |
-| Instances | `1` (rooms are in process memory) |
-
-Runtime variables:
-
-```text
-SYNCVOICE_BROKER_MODE=server
-SYNCVOICE_BROKER_PORT=10000
-RUST_LOG=info,tower_http=warn
-SYNCVOICE_ICE_POLICY=all
-```
-
-These values configure the broker listener; they do not configure a voice relay.
-If the platform supplies `PORT`, it is used in server mode when the explicit
-SyncVoice port is absent. An occupied fixed server port fails startup rather than
-silently choosing a different port.
-
-## Voice across different networks
-
-Configure actual free TURN credentials in the service's runtime secrets using
-`SYNCVOICE_ICE_SERVERS_JSON` (format in `northflank.env.example`). Leave it unset
-until valid credentials exist. Without TURN, signaling/actions may work while
-voice cannot connect through some NATs. Do not put relay-provider management API
-keys into ICE credentials or commit real secrets to GitHub.
-
-Use `SYNCVOICE_ICE_POLICY=relay` only for a deliberate relay test with a configured
-TURN server, then restore `all` for direct-first low-latency connections. Relay
-configuration is loaded on startup; credential renewal is currently manual.
-
-## Local build and checks
-
-From `backend/`:
-
-```sh
+```powershell
+cd backend
 cargo test --locked
 cargo clippy --all-targets --locked -- -D warnings
 cargo fmt --check
-cargo build --release --locked
 ```
 
-For a native Linux build, set the runtime variables and run `target/release/backend`.
-The buildpack installs a separate generated `backend` process; it does not retain
-the Cargo target directory as the deployment command.
+### Frontend & Windows release build
 
-## Acceptance status
+```powershell
+node scripts/prepare-libmpv.mjs windows
+cd frontend
+npm install
+npm run test
+npm run typecheck
+npm run release:windows
+```
 
-Local backend20/20 tests, static checks and client integration tests passed before
-upload. A successful source upload is not a deployment or cross-network result.
-Public HTTPS/WSS, Linux hosted build, real TURN routing, updated native clients,
-audible voice and Windows Wi-Fi versus Android mobile-data playback still require
-evidence. The existing installed app builds predate the relay configuration.
+Release packaging and free distribution steps (including future Android APK signing) are documented in [docs/RELEASE_DISTRIBUTION.md](docs/RELEASE_DISTRIBUTION.md).
 
-Server mode defers Drive: its endpoint is disabled and updated clients hide its
-source form. The retained implementation is for later work. Limits are32 peers
-per room and512 peers globally, with existing queue/message/rate bounds. Room
-codes are shared invitations, not authenticated accounts or a complete public
-abuse-control system. Keep this deployment scoped to private testing.
+## Third-Party Notices
 
-Further implementation notes: [PUBLIC_SERVER.md](docs/PUBLIC_SERVER.md).
-
-Official setup references: [Northflank buildpacks](https://northflank.com/docs/v1/application/build/build-with-buildpacks),
-[Paketo Rust](https://github.com/paketo-community/rust),
-[Paketo Cargo options](https://github.com/paketo-community/cargo).
+Bundled third-party software and asset licenses (`libmpv-2.dll`, Onest font under SIL OFL 1.1, Tauri, SolidJS, JASSUB, Lucide) are recorded in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

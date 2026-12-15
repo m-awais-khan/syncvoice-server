@@ -1,0 +1,11 @@
+{
+  "family": "Onest",
+  "weights": "100-900",
+  "subset": "Latin; system fallback for other scripts",
+  "sourceCss": "https://fonts.googleapis.com/css2?family=Onest:wght@100..900&display=swap",
+  "sourceFont": "https://fonts.gstatic.com/s/onest/v11/gNMKW3F-SZuj7xmf-HY.woff2",
+  "licenseUrl": "https://raw.githubusercontent.com/google/fonts/main/ofl/onest/OFL.txt",
+  "license": "SIL Open Font License 1.1",
+  "sha256": "052df74533250c2e0ca0c4bdd32de594e107d99c1648e63820ef9c6142067828",
+  "bytes": 33760
+}

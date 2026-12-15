@@ -1,5 +1,44 @@
 # Render free deployment
 
+## Idle wake incident for Render Support (2026-11-08)
+
+Free Singapore service `srv-dbbt26lpkucs73edm4h0` at
+`https://syncvoice-server.onrender.com` serves HTTPS after deploying, but
+normal HTTPS requests after idle repeatedly time out. Please trace the
+edge wake request and instance scheduling for `GET /api/runtime` starting
+at `2026-11-08T10:24:21.036Z` (3:24:21 PM PKT). The preceding idle marker
+at `10:24:20.677Z` returned HTTP 200 with edge ID `a573de152d7d2490-KHI`.
+
+- The test used pre-overnight commit `a311604` in deployment
+  `dep-dbo4fsk9v7es73e928sg` on the existing service. `/api/runtime`
+  returned HTTP 200 in 251 ms at `10:04:38Z`. Render logged the start at
+  `10:01:56.468Z`, readiness at `10:01:56.538Z`, and port 10000 detection
+  at `10:06:58.646Z`. The broker binds to `0.0.0.0:10000` in server mode.
+  The `127.0.0.1` URL in its ready line is the local probe address.
+- The probe sent no service traffic during the idle interval. Render's
+  standard disallow-all `/robots.txt` response confirmed spin-down.
+  Four ordinary `/api/runtime` requests from `10:24:21Z` through
+  `10:29:21Z` all timed out without HTTP response headers. Render logs
+  and service events were empty from `10:19:30Z` through `10:29:42Z`.
+  Instance metrics ended around `10:19Z`.
+- The newer `c1d3190` deployment `dep-dbo3l8hsrm7s73astckg` showed the
+  same pattern earlier that day. A local HTTPS request completed TLS
+  and sent the request, then received zero bytes in 75 seconds. A
+  browser-style request to `/` also timed out. The idle marker at
+  `09:55:01Z` returned HTTP 200 with edge ID `a573b31a3d3803e8-KHI`.
+
+Can Render confirm whether the wake request reached its scheduler, whether
+an instance was assigned, and where the launch or routing stalled?
+Evidence files are in `test-artifacts/pre-release/render-idle/`. Support
+request is prepared here for the user to send. Recovery requires an
+HTTPS response after confirmed idle with no intervening redeploy.
+
+After the comparison, Render restored `c1d3190` in
+`dep-dbo4u87f3r2c73a6djtg` at `10:32:38Z`. During that deployment the
+port scan warning preceded the process launch by seven seconds. The
+broker reported ready nine milliseconds after the launch log, and Render
+marked it live about two seconds later.
+
 ## Public server status page (2026-11-08)
 
 The root URL serves the SyncVoice status page. It checks `/api/runtime`
@@ -17,6 +56,49 @@ Backend tests (35), Clippy and formatting pass. Headless Edge checks pass
 at desktop and mobile widths, including failed-check states and recovery.
 Public publication and deployment evidence is recorded in
 `docs/PRE_RELEASE_TESTING.md` and `test-artifacts/pre-release/status-page/`.
+
+Commit `c1d3190321a59d328a4de119def8c7f92977c2da` is Live in deployment
+`dep-dbo3l8hsrm7s73astckg` at 2:05:02 PM PKT. Public asset-byte/header
+checks and the page's actual public runtime check pass. The first attempt
+failed with a port-scan timeout before the successful retry.
+
+## Intentional Android departure publication (2026-11-08)
+
+The user approved deploying the immediate handover fix, which replaces the
+broker and clears its in-memory rooms. GitHub `main` advanced from `a311604`
+to `49c9d3024a2fbb193b1bc32568707a5620e1c6e0` with an expected-head check.
+The commit comparison confirmed the five tested backend files. The new
+instance `ec7d2ce7-b212-47f8-9ce4-5b33e7c0d680` serves the departure route.
+Public HTTPS/WSS tests passed for intentional handover, reconnect recovery,
+and room cleanup. The public signaling and fallback smoke test passed.
+`TEST` and `TEST1` were available after rollout. The signed ARM64 APK is ready
+for the user's physical phone check.
+
+## HANDOVER-001 publication (2026-11-01)
+
+The user explicitly authorized publishing the four verified backend files to
+the existing repository and deploying the existing Free Render service. This
+resolved the earlier automatic approval rejection; no alternate upload path
+was used. Commit a3116049a9c5d5a85e7710c696458f9d858caaaa advances main from
+4bb5d93c2da15f3fb39fc3ad4358029c57aebde5 with an expected-head check. The compare
+contains exactly backend/src/admission.rs, backend/src/state.rs,
+backend/tests/admission_test.rs and backend/Cargo.toml.
+
+Render auto-deployment dep-dbjn1j3m8hqs73fvjd4g is Live for this commit, with
+Free shown in the dashboard. No secret, environment, TURN, paid-resource or
+database setting changed. Public HTTPS/WSS signaling, room isolation, targeted
+playback/chat fallback, local-only capability and eventual cleanup smoke checks
+pass; see test-artifacts/pre-release/handover-001/public-smoke.json. Public admin
+recovery/moderation verification also passes: early recovery cancels the timer,
+earliest-admitted connected member succeeds after grace, pending requests and
+permissions survive, late original admin cannot reclaim, explicit transfer
+preserves clock host, and last departure permits fresh room reuse. Evidence:
+test-artifacts/pre-release/handover-001/public.json. Initial20second test budget
+for abrupt-socket-loss observation was too short for the existing heartbeat;
+45second observation budget passed without backend changes. The30second recovery
+period starts at server detection, not physical loss. No physical timing or
+cross-network/device acceptance is inferred. A restart releases ephemeral rooms;
+new clients use the existing endpoint. Exact next action: user-led testing.
 
 Updated2026-10-25, Asia/Karachi. The user has a Render account and switched back
 to Render because Northflank requires a payment card. Free hosting only remains
@@ -44,13 +126,20 @@ Audible voice, physical drift and long-run performance remain separate gates.
 
 ## Service settings
 
-Phase5B update,2026-10-26: the prepared room-access server advertises
+Phase5B update,2026-10-26: the live room-access server advertises
 `roomAccessVersion:1`. It introduces explicit Create/Join, private admission and
 server-authorized moderation. Deploy backend source and update both clients
 together; restart drops all ephemeral rooms. No billing, TURN credentials,
 database or video path change is needed. See docs/PHASE_5B_VALIDATION.md for
-implementation policy, verification progress and limits. This paragraph records
-the prepared update, not deployment acceptance.
+implementation policy, evidence and limits. Final published backend main is
+4bb5d93c2da15f3fb39fc3ad4358029c57aebde5. Public explicit rejection, rapid
+independent permission updates and final WSS/isolation/fallback/cleanup checks
+pass, as does the actual Windows/Android13-check functional gate. Reports:
+test-artifacts/phase5b/public-admission-close.json, public-smoke-final.json and
+android/windows-native.json. The final commit's Render deploy ID was not
+independently inspected; live behavior is verified by those endpoint/device
+checks. Three completed APK installs were needed after acceptance found two
+bugs; routine Phase6 visual edits should use the planned live-preview workflow.
 
 Current relay update, 2026-10-25: ExpressTURN replaced Metered after isolated
 UDP/TCP allocation and native two-way listening checks passed. Live environment

@@ -1,0 +1,37 @@
+SyncVoice does not wake after idle on Render Free (November 8, 2026)
+
+Service ID: srv-dbbt26lpkucs73edm4h0
+Region and plan: Singapore, Free
+Public URL: https://syncvoice-server.onrender.com
+All timestamps below are UTC.
+
+The service answers HTTPS immediately after deployment, but normal requests
+repeatedly time out after idle. Please trace the edge wake request and
+instance scheduling for GET /api/runtime at 2026-11-08T10:24:21.036Z.
+Immediately before that, GET /robots.txt returned Render's standard idle
+response at 10:24:20.677Z (HTTP 200, edge ID a573de152d7d2490-KHI).
+
+Controlled comparison on the same service and settings
+
+- The older commit a311604, deployment dep-dbo4fsk9v7es73e928sg, returned
+  HTTP 200 from /api/runtime in 251 ms at 10:04:38Z. Render logged the
+  process launch at 10:01:56.468Z, readiness at 10:01:56.538Z, and port
+  10000 detection at 10:06:58.646Z. The broker binds to 0.0.0.0:10000.
+  The 127.0.0.1 URL printed in its ready log is its local probe address.
+- Our probe sent no traffic during the idle interval. After confirming
+  spin-down, four requests to /api/runtime between 10:24:21Z and 10:29:21Z
+  timed out without HTTP response headers. Render logs and service events
+  were empty from 10:19:30Z to 10:29:42Z. Instance metrics ended around
+  10:19Z.
+- The current commit c1d3190, deployment dep-dbo3l8hsrm7s73astckg,
+  had already failed in the same way. A direct HTTPS request completed
+  TLS and sent the request, then received zero bytes in 75 seconds. A
+  browser-style request to / also timed out. The idle marker at 09:55:01Z
+  returned HTTP 200 with edge ID a573b31a3d3803e8-KHI.
+
+We restored c1d3190 at 10:32:38Z in deployment dep-dbo4u87f3r2c73a6djtg.
+The status page, runtime endpoint, and WebSocket room joins passed while
+the service was running. Cold-start recovery remains unresolved.
+
+Can you confirm whether the wake request reached your scheduler, whether
+an instance was assigned, and where the launch or routing stalled?

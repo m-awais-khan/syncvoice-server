@@ -1,0 +1,41 @@
+{
+  "name": "syncvoice-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node ../scripts/start.mjs web",
+    "tauri": "tauri",
+    "native:dev": "node ../scripts/start.mjs windows",
+    "native:build": "tauri build --debug --no-bundle",
+    "release:windows": "node ../scripts/build-windows-release.mjs",
+    "android:init": "powershell -NoProfile -File ../scripts/android.ps1 init",
+    "android:dev": "powershell -NoProfile -File ../scripts/android.ps1 dev",
+    "android:build": "powershell -NoProfile -File ../scripts/android.ps1 build",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.4",
+    "@tauri-apps/plugin-dialog": "2.8.3",
+    "@tauri-apps/plugin-fs": "2.7.1",
+    "jassub": "2.5.21",
+    "lucide-solid": "^0.475.0",
+    "solid-js": "^1.9.4",
+    "ts-ebml": "^2.0.2"
+  },
+  "devDependencies": {
+    "@solidjs/testing-library": "^0.8.10",
+    "@tailwindcss/vite": "^4.0.6",
+    "@tauri-apps/cli": "2.12.3",
+    "@types/node": "^22.13.4",
+    "jsdom": "^26.0.0",
+    "tailwindcss": "^4.0.6",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vite-plugin-solid": "^2.11.1",
+    "vitest": "^3.0.5"
+  }
+}

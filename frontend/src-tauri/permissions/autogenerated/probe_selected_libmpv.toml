@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-probe-selected-libmpv"
+description = "Enables the probe_selected_libmpv command without any pre-configured scope."
+commands.allow = ["probe_selected_libmpv"]
+
+[[permission]]
+identifier = "deny-probe-selected-libmpv"
+description = "Denies the probe_selected_libmpv command without any pre-configured scope."
+commands.deny = ["probe_selected_libmpv"]
