@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/m-awais-khan/syncvoice-server/releases/latest"><strong>Download Latest Release</strong></a> ·
+  <a href="https://github.com/m-awais-khan/SyncVoice/releases/latest"><strong>Download Latest Release</strong></a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#keyboard-shortcuts">Shortcuts</a> ·
   <a href="#build-from-source">Build from Source</a> ·
@@ -34,7 +34,7 @@ Built with **Tauri v2**, **SolidJS**, **TypeScript**, **Rust (Axum)**, **WebRTC*
 
 ## Download
 
-Grab the latest free build from **[GitHub Releases](https://github.com/m-awais-khan/syncvoice-server/releases/latest)**:
+Grab the latest free build from **[GitHub Releases](https://github.com/m-awais-khan/SyncVoice/releases/latest)**:
 
 | Platform | Package | Notes |
 | --- | --- | --- |
