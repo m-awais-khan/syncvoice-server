@@ -9,6 +9,7 @@
     "native:dev": "node ../scripts/start.mjs windows",
     "native:build": "tauri build --debug --no-bundle",
     "release:windows": "node ../scripts/build-windows-release.mjs",
+    "release:android": "node ../scripts/build-android-release.mjs",
     "android:init": "powershell -NoProfile -File ../scripts/android.ps1 init",
     "android:dev": "powershell -NoProfile -File ../scripts/android.ps1 dev",
     "android:build": "powershell -NoProfile -File ../scripts/android.ps1 build",

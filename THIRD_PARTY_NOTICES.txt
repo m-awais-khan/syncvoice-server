@@ -5,10 +5,17 @@ SyncVoice bundles the following third-party components and assets.
 
 1. libmpv (mpv / FFmpeg / libass and linked media libraries)
    - Windows binary: libmpv-2.dll
-   - Upstream prebuilt archive:
+   - Windows upstream prebuilt archive:
      https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261020/mpv-dev-x86_64-20261020-git-6a262d11f6.7z
-   - Archive SHA-256:
+   - Windows archive SHA-256:
      d16ea67bcc46d4ee9170f05b322d7184768f216f458bef089c3397a6beaff83e
+   - Android ARM64 binaries: libmpv.so, libavcodec.so, libavdevice.so,
+     libavfilter.so, libavformat.so, libavutil.so, libc++_shared.so,
+     libswresample.so, libswscale.so
+   - Android upstream prebuilt archive:
+     https://github.com/mpv-android/mpv-android/releases/download/2026-08-11/app-default-arm64-v8a-release.apk
+   - Android archive SHA-256:
+     671a1b3f66ee3e598b15be6b3142df2288db01e0ab08fd667851687a15867e05
    - Upstream source repositories:
      * mpv: https://github.com/mpv-player/mpv (GPLv2+ / LGPLv2.1+)
      * FFmpeg: https://git.ffmpeg.org/ffmpeg.git (LGPLv2.1+ / GPLv2+ depending on build configuration)

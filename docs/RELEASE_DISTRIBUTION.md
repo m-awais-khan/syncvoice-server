@@ -61,7 +61,7 @@ gh release create v0.1.0 `
 
 ---
 
-## 2. Android APK Release (Next Step, When Ready)
+## 2. Android APK Release (ARM64, Ready Now)
 
 No Google Play developer account (\$25) is required. Upload the signed release APK to the **same GitHub Release** (or a new release tag).
 
@@ -70,24 +70,49 @@ No Google Play developer account (\$25) is required. Upload the signed release A
 Generate a private release keystore locally using the bundled JDK (`keytool`), outside the repository (never commit it):
 
 ```powershell
+New-Item -ItemType Directory -Force "$HOME\.syncvoice-keys" | Out-Null
 .tools\jdk\jdk-21.0.12.1+1\bin\keytool.exe -genkeypair -v `
-  -keystore "$HOME\syncvoice-release.jks" `
+  -keystore "$HOME\.syncvoice-keys\syncvoice-release.jks" `
+  -storetype PKCS12 `
   -alias syncvoice `
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-Back up `syncvoice-release.jks` and its passwords safely. Keeping the same signing key allows users to install future APK updates over existing installs without losing local preferences.
+Create `$HOME\.syncvoice-keys\keystore.properties` (outside Git) with:
 
-### Step B — Enable release native `libmpv` and signing for Android
+```properties
+storeFile=C:/Users/<YOU>/.syncvoice-keys/syncvoice-release.jks
+storePassword=<YOUR_PASSWORD>
+keyAlias=syncvoice
+keyPassword=<YOUR_PASSWORD>
+```
 
-When you are ready to cut the Android release APK:
+*(Alternatively pass `SYNCVOICE_KEYSTORE_PATH`, `SYNCVOICE_KEYSTORE_PASSWORD`, `SYNCVOICE_KEY_ALIAS`, and `SYNCVOICE_KEY_PASSWORD` as environment variables.)*
 
-1. Enable native `libmpv` in release Android builds (removing the `debug_assertions` gate in `frontend/src-tauri/src/native_player.rs`, `frontend/src-tauri/src/android_surface.rs`, and `frontend/src-tauri/src/mpv_probe.rs`).
-2. Update `frontend/scripts/configure-android.mjs` to include `.tools/libmpv-android-20260811/lib` in the Gradle `release` `jniLibs` sourceSet and configure Gradle `signingConfigs.release` from a gitignored local `keystore.properties` file or environment variables.
-3. Build the ARM64 release APK (`tauri android build --target aarch64 --apk --ci --features custom-protocol,native-probe`), verify its signature with `apksigner verify --verbose`, and test on a physical ARM64 phone.
-4. Upload `SyncVoice_<version>_arm64-v8a.apk` (and update `SHA256SUMS.txt`) on the GitHub Release.
+Back up `syncvoice-release.jks` and `keystore.properties` safely. Keeping the same signing key allows users to install future APK updates over existing installs without losing local preferences.
 
-### Step C — Easy Free Updates for Android Users
+### Step B — Build and verify the signed ARM64 release APK
 
+With `.tools/libmpv-android-20260811/lib/arm64-v8a/` prepared (`node scripts/prepare-libmpv.mjs android`), run from the repository root:
+
+```powershell
+rtk proxy node scripts/build-android-release.mjs
+```
+
+Or from `frontend/`:
+
+```powershell
+rtk proxy npm run release:android
+```
+
+The script automatically configures Android release signing and ProGuard JNI keep rules, cleans stale non-ARM64 `jniLibs`, builds the ARM64 release APK with embedded `libmpv`, verifies its APK Signature Scheme v2 signature with `apksigner`, verifies all 10 ARM64 `.so` libraries, and writes outputs to:
+
+- `release-artifacts/android/v<version>/SyncVoice_<version>_arm64-v8a.apk`
+- `release-artifacts/android/v<version>/SHA256SUMS.txt`
+- `release-artifacts/v<version>/SHA256SUMS.txt` (combined Windows + Android checksums when Windows artifacts exist)
+
+### Step C — Upload to GitHub Releases & Easy Free Updates for Android Users
+
+- Upload `SyncVoice_<version>_arm64-v8a.apk` (and the updated combined `SHA256SUMS.txt`) to your GitHub Release (`https://github.com/m-awais-khan/SyncVoice/releases`).
 - Users tap the `.apk` link on GitHub Releases and allow **"Install unknown apps"** for their browser once.
-- For automatic free update checks without Google Play, users can install **[Obtainium](https://github.com/ImranR98/Obtainium)** and add your GitHub repository URL — Obtainium watches GitHub Releases directly and notifies users when a new APK is published.
+- For automatic free update checks without Google Play, users can install **[Obtainium](https://github.com/ImranR98/Obtainium)** and add `https://github.com/m-awais-khan/SyncVoice` — Obtainium watches GitHub Releases directly and notifies users when a new APK is published.

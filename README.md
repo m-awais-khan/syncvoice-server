@@ -40,7 +40,9 @@ Grab the latest free build from **[GitHub Releases](https://github.com/m-awais-k
 | --- | --- | --- |
 | **Windows (x64)** | `SyncVoice_0.1.0_x64-setup.exe` | **Recommended.** Per-user installer (no admin prompt required). Bundles `libmpv-2.dll`. |
 | **Windows (x64)** | `SyncVoice_0.1.0_x64-portable.zip` | Extract the full folder and run `SyncVoice.exe` (keep `libmpv-2.dll` beside it). |
-| **Android (ARM64)** | *Coming soon* | Direct signed `.apk` will be published on GitHub Releases (no Google Play needed). |
+| **Android (ARM64)** | `SyncVoice_0.1.0_arm64-v8a.apk` | Signed release APK with embedded `libmpv` (Android 8.0+ / ARM64 devices). Allow **"Install unknown apps"** when prompted. |
+
+> **Android automatic updates (optional):** You can install **[Obtainium](https://github.com/ImranR98/Obtainium)** and add `https://github.com/m-awais-khan/SyncVoice` to receive free update notifications directly from GitHub Releases without Google Play.
 
 > **Windows SmartScreen notice:** Because free releases aren't code-signed with a paid certificate, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway** to proceed. You can also verify your download against `SHA256SUMS.txt`:
 >
@@ -139,14 +141,18 @@ node scripts/start.mjs windows
 node scripts/start.mjs app --mode=lan --host=<YOUR_LAN_IP>
 ```
 
-### 4. Build the Windows installer & portable ZIP
+### 4. Build release packages (Windows & Android)
 
 ```powershell
 cd frontend
+# Windows NSIS installer + portable ZIP
 npm run release:windows
+
+# Signed ARM64 Android APK (requires local signing keystore; see docs/RELEASE_DISTRIBUTION.md)
+npm run release:android
 ```
 
-Packaged outputs (`SyncVoice_<version>_x64-setup.exe`, `SyncVoice_<version>_x64-portable.zip`, and `SHA256SUMS.txt`) are written to `release-artifacts/windows/v<version>/`. See [docs/RELEASE_DISTRIBUTION.md](docs/RELEASE_DISTRIBUTION.md) for release packaging and upcoming Android APK signing steps.
+Packaged outputs are written to `release-artifacts/windows/v<version>/` and `release-artifacts/android/v<version>/` with `SHA256SUMS.txt`. See [docs/RELEASE_DISTRIBUTION.md](docs/RELEASE_DISTRIBUTION.md) for keystore setup and release publishing steps.
 
 ---
 

@@ -12,14 +12,11 @@ pub fn available() -> bool {
     {
         library().is_some()
     }
-    #[cfg(all(target_os = "android", debug_assertions, feature = "native-probe"))]
+    #[cfg(all(target_os = "android", feature = "native-probe"))]
     {
         true
     }
-    #[cfg(not(any(
-        windows,
-        all(target_os = "android", debug_assertions, feature = "native-probe")
-    )))]
+    #[cfg(not(any(windows, all(target_os = "android", feature = "native-probe"))))]
     {
         false
     }
@@ -62,7 +59,7 @@ fn resolve_windows_library(current_exe: Option<&std::path::Path>) -> Option<std:
 }
 struct Viewport {
     handle: usize,
-    #[cfg(all(target_os = "android", debug_assertions, feature = "native-probe"))]
+    #[cfg(all(target_os = "android", feature = "native-probe"))]
     _surface: crate::android_surface::Surface,
 }
 #[derive(Default)]
@@ -127,7 +124,7 @@ pub async fn controls_overlay(
     };
     #[cfg(not(windows))]
     let _ = panel_bounds;
-    #[cfg(all(target_os = "android", debug_assertions, feature = "native-probe"))]
+    #[cfg(all(target_os = "android", feature = "native-probe"))]
     crate::android_surface::set_controls_layout(&window, mode).await?;
     #[cfg(not(target_os = "android"))]
     {
@@ -363,17 +360,9 @@ fn worker(
                             matches!(mode, VideoSize::Fill),
                         ),
                         Action::SurfaceSize { width, height } => {
-                            #[cfg(all(
-                                target_os = "android",
-                                debug_assertions,
-                                feature = "native-probe"
-                            ))]
+                            #[cfg(all(target_os = "android", feature = "native-probe"))]
                             let resized = viewport._surface.resize_buffers(width, height);
-                            #[cfg(not(all(
-                                target_os = "android",
-                                debug_assertions,
-                                feature = "native-probe"
-                            )))]
+                            #[cfg(not(all(target_os = "android", feature = "native-probe")))]
                             let resized: Result<(), String> = Ok(());
                             resized.and_then(|()| client.set_surface_size(width, height))
                         }
@@ -623,7 +612,7 @@ async fn create_viewport(window: &tauri::WebviewWindow) -> Result<Viewport, Stri
             .map_err(|e| e.to_string())?
             .map(|handle| Viewport { handle })
     }
-    #[cfg(all(target_os = "android", debug_assertions, feature = "native-probe"))]
+    #[cfg(all(target_os = "android", feature = "native-probe"))]
     {
         let surface = crate::android_surface::prepare(window, true).await?;
         let mode = window.state::<Player>().controls_presentation().mode;
@@ -633,17 +622,14 @@ async fn create_viewport(window: &tauri::WebviewWindow) -> Result<Viewport, Stri
             _surface: surface,
         })
     }
-    #[cfg(not(any(
-        windows,
-        all(target_os = "android", debug_assertions, feature = "native-probe")
-    )))]
+    #[cfg(not(any(windows, all(target_os = "android", feature = "native-probe"))))]
     {
         let _ = window;
         Err("Native surface integration is unavailable on this platform".into())
     }
 }
 fn close_viewport(window: &tauri::WebviewWindow, viewport: usize, restore: bool) {
-    #[cfg(all(target_os = "android", debug_assertions, feature = "native-probe"))]
+    #[cfg(all(target_os = "android", feature = "native-probe"))]
     if restore {
         crate::android_surface::close(window);
     }

@@ -28,12 +28,49 @@ const gradle = fileURLToPath(new URL("../src-tauri/gen/android/app/build.gradle.
 let build = readFileSync(gradle, "utf8").replace(/compileSdk\s*=\s*\d+/, "compileSdk = 36").replace(/targetSdk\s*=\s*\d+/, "targetSdk = 36");
 if (/ndkVersion\s*=/.test(build)) build = build.replace(/ndkVersion\s*=\s*"[^"]+"/, 'ndkVersion = "30.0.16248370"');
 else build = build.replace(/android\s*\{/, 'android {\n    ndkVersion = "30.0.16248370"');
-if (!build.includes('syncvoiceMpvProbe')) build = build.replace(/android\s*\{/, `android {
-    // Opt-in local probe libraries never enter normal or release builds.
+if (build.includes('sourceSets.getByName("debug").jniLibs.srcDir("../../../../../.tools/libmpv-android-20260811/lib")')) {
+  build = build.replace(
+    /\/\/ Opt-in local probe libraries never enter normal or release builds\.\r?\n\s*if \(providers\.gradleProperty\("syncvoiceMpvProbe"\)\.orNull == "true"\) \{\r?\n\s*sourceSets\.getByName\("debug"\)\.jniLibs\.srcDir\("\.\.\/\.\.\/\.\.\/\.\.\/\.\.\/\.tools\/libmpv-android-20260811\/lib"\)\r?\n\s*\}/,
+    `// Bundle pinned ARM64 libmpv libraries when native playback is enabled (debug or release).
     if (providers.gradleProperty("syncvoiceMpvProbe").orNull == "true") {
-        sourceSets.getByName("debug").jniLibs.srcDir("../../../../../.tools/libmpv-android-20260811/lib")
+        sourceSets.getByName("main").jniLibs.srcDir("../../../../../.tools/libmpv-android-20260811/lib")
+    }`
+  );
+} else if (!build.includes('syncvoiceMpvProbe')) {
+  build = build.replace(/android\s*\{/, `android {
+    // Bundle pinned ARM64 libmpv libraries when native playback is enabled (debug or release).
+    if (providers.gradleProperty("syncvoiceMpvProbe").orNull == "true") {
+        sourceSets.getByName("main").jniLibs.srcDir("../../../../../.tools/libmpv-android-20260811/lib")
     }`);
+}
+if (!build.includes('signingConfigs')) {
+  build = build.replace(/buildTypes\s*\{/, `signingConfigs {
+        val ksPath = System.getenv("SYNCVOICE_KEYSTORE_PATH")
+        val ksPassword = System.getenv("SYNCVOICE_KEYSTORE_PASSWORD")
+        val keyAliasEnv = System.getenv("SYNCVOICE_KEY_ALIAS")
+        val keyPasswordEnv = System.getenv("SYNCVOICE_KEY_PASSWORD")
+        if (!ksPath.isNullOrBlank() && !ksPassword.isNullOrBlank() && !keyAliasEnv.isNullOrBlank() && !keyPasswordEnv.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = ksPassword
+                keyAlias = keyAliasEnv
+                keyPassword = keyPasswordEnv
+            }
+        }
+    }
+    buildTypes {`);
+  build = build.replace(/getByName\("release"\)\s*\{/, `getByName("release") {
+            signingConfigs.findByName("release")?.let { signingConfig = it }`);
+}
 writeFileSync(gradle, build);
+const proguard = fileURLToPath(new URL("../src-tauri/gen/android/app/proguard-rules.pro", import.meta.url));
+if (existsSync(proguard)) {
+  let rules = readFileSync(proguard, "utf8");
+  if (!rules.includes("app.syncvoice.player.MainActivity")) {
+    rules = rules.trimEnd() + `\n\n# Preserve JNI-invoked methods on MainActivity and foreground service classes\n-keep class app.syncvoice.player.MainActivity {\n    public *;\n}\n-keep class app.syncvoice.player.RoomPresenceService {\n    public *;\n}\n`;
+    writeFileSync(proguard, rules);
+  }
+}
 for (const source of ["MainActivity.kt", "RoomPresenceService.kt"]) {
   const contents = readFileSync(new URL(`../src-tauri/android/${source}`, import.meta.url));
   writeFileSync(new URL(`../src-tauri/gen/android/app/src/main/java/app/syncvoice/player/${source}`, import.meta.url), contents);

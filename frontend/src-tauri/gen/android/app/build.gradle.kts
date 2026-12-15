@@ -15,9 +15,9 @@ val tauriProperties = Properties().apply {
 }
 
 android {
-    // Opt-in local probe libraries never enter normal or release builds.
+    // Bundle pinned ARM64 libmpv libraries when native playback is enabled (debug or release).
     if (providers.gradleProperty("syncvoiceMpvProbe").orNull == "true") {
-        sourceSets.getByName("debug").jniLibs.srcDir("../../../../../.tools/libmpv-android-20260811/lib")
+        sourceSets.getByName("main").jniLibs.srcDir("../../../../../.tools/libmpv-android-20260811/lib")
     }
     ndkVersion = "30.0.16248370"
     compileSdk = 36
@@ -29,6 +29,20 @@ android {
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        val ksPath = System.getenv("SYNCVOICE_KEYSTORE_PATH")
+        val ksPassword = System.getenv("SYNCVOICE_KEYSTORE_PASSWORD")
+        val keyAliasEnv = System.getenv("SYNCVOICE_KEY_ALIAS")
+        val keyPasswordEnv = System.getenv("SYNCVOICE_KEY_PASSWORD")
+        if (!ksPath.isNullOrBlank() && !ksPassword.isNullOrBlank() && !keyAliasEnv.isNullOrBlank() && !keyPasswordEnv.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = ksPassword
+                keyAlias = keyAliasEnv
+                keyPassword = keyPasswordEnv
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -45,6 +59,7 @@ android {
             }
         }
         getByName("release") {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             optimization {
                enable = true
             }

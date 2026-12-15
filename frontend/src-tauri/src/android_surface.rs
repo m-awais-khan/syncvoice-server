@@ -1,6 +1,6 @@
-//! Debug feasibility bridge: retain a Java Surface/application context for the
-//! entire libmpv lifetime. Native video never crosses the WebView boundary.
-#![cfg(all(target_os = "android", debug_assertions, feature = "native-probe"))]
+//! Native Android Surface bridge: retain a Java Surface/application context for
+//! the entire libmpv lifetime. Native video never crosses the WebView boundary.
+#![cfg(all(target_os = "android", feature = "native-probe"))]
 use crate::native_player::ControlsLayout;
 use jni::objects::GlobalRef;
 pub struct Surface {

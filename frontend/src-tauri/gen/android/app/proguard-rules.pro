@@ -16,6 +16,14 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
+# Preserve JNI-invoked methods on MainActivity and foreground service classes
+-keep class app.syncvoice.player.MainActivity {
+    public *;
+}
+-keep class app.syncvoice.player.RoomPresenceService {
+    public *;
+}
+
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
